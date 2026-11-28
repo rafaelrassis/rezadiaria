@@ -14,6 +14,8 @@ export type ReprodutorOpts = {
   avancar: () => void;
   dueto: boolean;
   vel: number;
+  /** id da voz escolhida: "sistema" ou a pasta de MP3 */
+  voz: string;
 };
 
 export function useReprodutor(opts: ReprodutorOpts) {
@@ -54,7 +56,7 @@ export function useReprodutor(opts: ReprodutorOpts) {
   /** toca o MP3 gravado; se não houver, usa a voz do aparelho */
   const dizer = useCallback(
     async (texto: string, parte: "guia" | "resp") => {
-      const ok = await tocarArquivo(arquivoDe(o.current.chaveDoPasso(), parte));
+      const ok = await tocarArquivo(arquivoDe(o.current.voz, o.current.chaveDoPasso(), parte));
       if (!ok) await falar(texto);
     },
     [falar]

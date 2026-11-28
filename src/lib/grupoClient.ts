@@ -43,3 +43,27 @@ export async function criarSala(nome: string, intencao: string): Promise<string 
     return j.codigo;
   } catch { return null; }
 }
+
+export type IntencaoPublica = { id: string; texto: string; rezada: number };
+
+export async function sortearIntencao(): Promise<IntencaoPublica | null> {
+  try {
+    const r = await fetch(`/api/intencoes?anon=${encodeURIComponent(anonId())}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { intencao: IntencaoPublica | null };
+    return j.intencao;
+  } catch { return null; }
+}
+
+export async function pedirOracao(texto: string): Promise<"ok" | "limite" | "erro"> {
+  try {
+    const r = await fetch("/api/intencoes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ texto, anon: anonId() }),
+    });
+    if (r.ok) return "ok";
+    if (r.status === 429) return "limite";
+    return "erro";
+  } catch { return "erro"; }
+}

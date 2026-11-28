@@ -8,6 +8,9 @@ import Sheet from "@/components/Sheet";
 import Switch from "@/components/Switch";
 import Liturgia from "@/components/Liturgia";
 import Notificacao from "@/components/Notificacao";
+import Sazonais from "@/components/Sazonais";
+import { VOZES, vozDisponivel } from "@/lib/audio";
+import { compartilharCard } from "@/lib/card";
 
 const DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
 
@@ -21,6 +24,8 @@ export default function Menu() {
   const [shMist, setShMist] = useState(false);
   const [shNov, setShNov] = useState(false);
   const [shCfg, setShCfg] = useState(false);
+  const [vozesOk, setVozesOk] = useState<string[]>(["sistema"]);
+  const [compart, setCompart] = useState("");
   const pos = pronto ? getPos() : null;
 
   useEffect(() => {
@@ -33,6 +38,13 @@ export default function Menu() {
   }, []);
 
   useEffect(() => { document.body.classList.toggle("familia", cfg.familia); }, [cfg.familia]);
+
+  useEffect(() => {
+    // só oferece uma voz gravada se ela tiver de fato os arquivos
+    Promise.all(VOZES.map(async (v) => ((await vozDisponivel(v.id)) ? v.id : null)))
+      .then((r) => setVozesOk(r.filter(Boolean) as string[]))
+      .catch(() => {});
+  }, []);
 
   const salvar = (p: Partial<Cfg>) => { const n = { ...cfg, ...p }; setC(n); setCfg(n); };
   const n = streak(hist), set = new Set(hist);
@@ -71,7 +83,16 @@ export default function Menu() {
             })}
           </div>
         </div>
+        {n > 0 && (
+          <button className="ico" title="compartilhar"
+            onClick={async () => {
+              const r = await compartilharCard(n, hist.length);
+              setCompart(r === "baixado" ? "Imagem salva" : r === "erro" ? "Não deu" : "");
+              setTimeout(() => setCompart(""), 2500);
+            }}>⤴</button>
+        )}
       </div>
+      {compart && <div className="nota" style={{ marginTop: -4 }}>{compart}</div>}
 
       {pos && pos.i > 0 && (
         <button className="card dest" onClick={() => r.push(`/rezar/${pos.dev}?retomar=1`)}>
@@ -92,6 +113,8 @@ export default function Menu() {
           onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
       </div>
 
+      <Sazonais />
+
       <button className="card" onClick={() => r.push("/rezar/misericordia")}>
         <div><div className="t">Terço da Misericórdia</div><div className="d">Coroinha da Divina Misericórdia</div></div>
         <div className="seta">›</div>
@@ -108,8 +131,20 @@ export default function Menu() {
         <div><div className="t">Novenas</div><div className="d">{NOVENAS.length} novenas de 9 dias</div></div>
         <div className="seta">›</div>
       </button>
+      <button className="card" onClick={() => r.push("/rezar/noite")}>
+        <div><div className="t">Oração da Noite</div><div className="d">Exame do dia em 5 minutos, antes de dormir</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/crianca")}>
+        <div><div className="t">Terço das crianças</div><div className="d">Uma dezena só, com linguagem simples</div></div>
+        <div className="seta">›</div>
+      </button>
       <button className="card" onClick={() => r.push("/grupo")}>
         <div><div className="t">Rezar em grupo</div><div className="d">Crie uma sala e reze junto por um código</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/intencoes")}>
+        <div><div className="t">Corrente de intenções</div><div className="d">Peça oração e reze pelo pedido de um estranho</div></div>
         <div className="seta">›</div>
       </button>
 
@@ -177,6 +212,21 @@ export default function Menu() {
         <div className="row">
           <div>Mostrar o texto das orações</div>
           <Switch on={cfg.ler} onToggle={() => salvar({ ler: !cfg.ler })} />
+        </div>
+        <h3 style={{ marginTop: 14 }}>Voz</h3>
+        {VOZES.filter((v) => vozesOk.includes(v.id)).map((v) => (
+          <button key={v.id} className={`opt${cfg.voz === v.id ? " sel" : ""}`} onClick={() => salvar({ voz: v.id })}>
+            <span>{v.nome}</span><small>{v.desc}</small>
+          </button>
+        ))}
+        {vozesOk.length === 1 && (
+          <div className="nota">Para usar uma voz gravada, coloque os MP3 em public/audio/. Veja o LEIAME de lá.</div>
+        )}
+
+        <h3 style={{ marginTop: 14 }}>Mais</h3>
+        <div className="row">
+          <div>Corrente de intenções<small>mostrar o pedido de um estranho na 3ª dezena</small></div>
+          <Switch on={cfg.corrente} onToggle={() => salvar({ corrente: !cfg.corrente })} />
         </div>
         <Notificacao cfg={cfg} salvar={salvar} />
         <div className="nota">A tela fica acesa enquanto você reza. O áudio usa a voz do próprio aparelho.</div>

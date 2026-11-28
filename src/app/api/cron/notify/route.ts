@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import webpush from "web-push";
 import { db, temBanco } from "@/lib/prisma";
 import { M, PORDIA } from "@/lib/oracoes";
+import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
+import { VELAS, diaAdventoDe } from "@/lib/advento";
+import { NOVENA_NATAL } from "@/lib/sazonais";
 
 export const dynamic = "force-dynamic";
 
@@ -40,13 +43,34 @@ export async function GET(req: Request) {
     // não manda duas vezes no mesmo dia
     if (ins.enviadaEm && ins.enviadaEm.toISOString().slice(0, 10) === agora.toISOString().slice(0, 10)) continue;
 
-    const mist = M[PORDIA[local.getUTCDay()]].nome;
-    const corpo = CONVITES[Math.floor(Math.random() * CONVITES.length)].replace("{m}", mist);
+    // no tempo do Advento e na Novena de Natal, o convite é o do dia
+    const dataLocal = new Date(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+    const nNatal = diaNovenaNatal(dataLocal);
+    const nAdv = diaDoAdvento(dataLocal);
+    const semAdv = semanaDoAdvento(dataLocal);
+
+    let titulo = "Hora do terço";
+    let corpo: string;
+    let destino = "/rezar/terco";
+
+    if (nNatal !== null) {
+      titulo = `Novena de Natal · ${nNatal}º dia`;
+      corpo = NOVENA_NATAL[nNatal - 1].meditacao;
+      destino = "/rezar/novena-natal";
+    } else if (nAdv !== null && semAdv !== null) {
+      const d = diaAdventoDe(nAdv);
+      titulo = `Advento · vela da ${VELAS[semAdv - 1].nome}`;
+      corpo = d.meditacao;
+      destino = "/rezar/advento";
+    } else {
+      const mist = M[PORDIA[local.getUTCDay()]].nome;
+      corpo = CONVITES[Math.floor(Math.random() * CONVITES.length)].replace("{m}", mist);
+    }
 
     try {
       await webpush.sendNotification(
         { endpoint: ins.endpoint, keys: { p256dh: ins.p256dh, auth: ins.auth } },
-        JSON.stringify({ title: "Hora do terço", body: corpo, url: "/rezar/terco" })
+        JSON.stringify({ title: titulo, body: corpo, url: destino })
       );
       await db().inscricao.update({ where: { id: ins.id }, data: { enviadaEm: agora } });
       enviadas++;

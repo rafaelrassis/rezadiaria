@@ -2,6 +2,8 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { M, O, conjuntoDeHoje, Conjunto, NOVENAS } from "@/lib/oracoes";
+import { diaDoAdvento, diaNovenaNatal } from "@/lib/tempos";
+import { sortearIntencao, IntencaoPublica } from "@/lib/grupoClient";
 import { Devocao, Passo, montar, nomeDevocao, partes } from "@/lib/passos";
 import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, Cfg } from "@/lib/store";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -10,7 +12,10 @@ import Sheet from "@/components/Sheet";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
 
-const DEVS: Devocao[] = ["terco", "misericordia", "ladainha", "angelus", "novena"];
+const DEVS: Devocao[] = [
+  "terco", "misericordia", "ladainha", "angelus", "novena",
+  "advento", "novena-natal", "viasacra", "maria", "finados", "noite", "crianca",
+];
 
 export default function Rezar({ params }: { params: Promise<{ dev: string }> }) {
   const { dev: devParam } = use(params);
@@ -30,18 +35,29 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const [shCfg, setShCfg] = useState(false);
   const [int, setInt] = useState<string[]>([]);
   const diaNov = useRef(1);
+  const diaSaz = useRef(1);
+  const [corrente, setCorrente] = useState<IntencaoPublica | null>(null);
+  const buscouCorrente = useRef(false);
 
   useEffect(() => {
     const p = getPos();
     setConj((p?.conj as Conjunto) ?? conjuntoDeHoje());
     diaNov.current = getNovena(novenaSlug).dia;
+    const q = Number(qs.get("dia"));
+    diaSaz.current =
+      Number.isFinite(q) && q > 0 ? q
+      : dev === "advento" ? (diaDoAdvento() ?? 1)
+      : dev === "novena-natal" ? (diaNovenaNatal() ?? 1)
+      : dev === "maria" ? new Date().getDate()
+      : dev === "finados" ? new Date().getDate()
+      : 1;
     setC(getCfg());
     setInt(getIntencoes());
     setPronto(true);
   }, [novenaSlug]);
 
   const passos = useMemo<Passo[]>(
-    () => (pronto ? montar(dev, conj, novenaSlug, diaNov.current) : []),
+    () => (pronto ? montar(dev, conj, { novenaSlug, diaNovena: diaNov.current, diaSazonal: diaSaz.current }) : []),
     [pronto, dev, conj, novenaSlug]
   );
 
@@ -61,6 +77,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     avancar: () => setI((v) => Math.min(v + 1, passosRef.current.length - 1)),
     dueto: cfg.dueto,
     vel: cfg.vel,
+    voz: cfg.voz,
   });
 
   useWakeLock(pronto);
@@ -94,6 +111,13 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     const t = setInterval(() => pingGrupo(sala, iRef.current, passosRef.current.length), 20000);
     return () => clearInterval(t);
   }, [sala, p, i, passos.length]);
+
+  useEffect(() => {
+    if (!cfg.corrente || buscouCorrente.current) return;
+    if (dev !== "terco" || !p || p.dez !== 3) return;
+    buscouCorrente.current = true;
+    sortearIntencao().then(setCorrente).catch(() => {});
+  }, [cfg.corrente, dev, p]);
 
   const avancar = useCallback(() => {
     setI((v) => {
@@ -132,6 +156,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const intencao = p.dez ? int[p.dez - 1] : "";
   const texto = p.x === "lad"
     ? (p.lista ?? []).map((x) => `${x} — <b>rogai por nós.</b>`).join("<br>")
+    : p.x === "exame"
+    ? (p.lista ?? []).map((x) => `${x}`).join("<br><br>")
     : cfg.ler && O[p.x] ? O[p.x] : "";
 
   return (
@@ -151,8 +177,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
       <main className="palco" onClick={clique}>
         <div className="titulo">{p.t}</div>
         {p.s && <div className="sub">{p.s}</div>}
-        {p.med && !cfg.ler && <div className="medit">{p.med}</div>}
+        {p.med && (!cfg.ler || ["temaDia", "proposito", "estacao", "novenaDia"].includes(p.x)) && (
+          <div className="medit">{p.med}</div>
+        )}
         {intencao && <div className="intencao">por {intencao}</div>}
+        {corrente && p.dez === 3 && (
+          <div className="intencao" style={{ borderStyle: "dashed" }}>
+            alguém pediu: {corrente.texto}
+          </div>
+        )}
         {temConta && <div className="conta">{p.n}</div>}
         {temConta && (
           <div className="contas">

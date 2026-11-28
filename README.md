@@ -20,7 +20,16 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | Intenções por dezena (aparecem na tela ao rezar) | não |
 | Modo família (letra grande) e modo contas (zona fixa de toque) | não |
 | Instalável offline (PWA) | não |
+| **Advento** — 26 dias com meditação, propósito e a vela da semana | não |
+| **Novena de Natal** (16 a 24/12) | não |
+| **Via Sacra** (14 estações, na Quaresma) | não |
+| **Mês de Maria** (maio) e **Finados** (1 a 8/11) | não |
+| **Oração da Noite** com exame de consciência | não |
+| **Terço das crianças** (uma dezena, linguagem simples) | não |
+| **Seletor de voz** — voz do aparelho ou pastas de MP3 gravados | não |
+| **Card de streak** compartilhável (PNG gerado no canvas) | não |
 | Evangelho do dia | não (API pública) |
+| **Corrente de intenções** — pedido anônimo rezado por outra pessoa | sim |
 | **Lembrete diário por notificação** | sim |
 | **Rezar em grupo** (sala por código, quem está rezando agora) | sim |
 
@@ -63,6 +72,12 @@ Com o Actions ligado, você pode remover o bloco `crons` do `vercel.json`.
 
 ```
 src/lib/oracoes.ts    textos das orações, mistérios, meditações, novenas
+src/lib/tempos.ts     calendário litúrgico (Páscoa, Advento, Quaresma) — testado
+src/lib/advento.ts    26 dias do Advento + velas da coroa
+src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
+src/lib/exame.ts      exame de consciência e orações da noite
+src/lib/card.ts       card de streak em PNG para compartilhar
+src/lib/audio.ts      vozes gravadas com fallback para o TTS
 src/lib/passos.ts     monta a sequência de cada devoção + partição do dueto
 src/lib/store.ts      localStorage (streak, intenções, config, posição)
 src/hooks/useAudio.ts reprodutor dueto com speechSynthesis

@@ -9,6 +9,9 @@ export const O: Record<string, string> = {
   eternoPai: "Eterno Pai, eu vos ofereço o Corpo e Sangue, a Alma e a Divindade de vosso diletíssimo Filho, Nosso Senhor Jesus Cristo, como propiciação dos nossos pecados e dos pecados do mundo inteiro.",
   paixao: "Pela sua dolorosa Paixão, tende misericórdia de nós e do mundo inteiro.",
   santoDeus: "Santo Deus, Santo Forte, Santo Imortal, tende piedade de nós e do mundo inteiro.",
+  contricao: "Meu Deus, pesa-me ter-vos ofendido. Tenho propósito firme de me emendar com a vossa graça. Amém.",
+  entrega: "Senhor, entrego-vos este dia: o que fiz bem e o que estraguei. Guardai meu sono e os meus. Que amanhã eu comece de novo, sem carregar o peso de hoje. Amém.",
+  anjo: "Santo Anjo do Senhor, meu zeloso guardador, se a ti me confiou a piedade divina, sempre me rege, guarda, governa e ilumina. Amém.",
   angelusOra: "Infundi, Senhor, a vossa graça em nossas almas, para que nós, que conhecemos pela voz do Anjo a encarnação de vosso Filho Jesus Cristo, cheguemos, por sua paixão e cruz, à glória da ressurreição. Por Cristo, nosso Senhor. Amém.",
 };
 

@@ -45,3 +45,15 @@ model Presenca {
   @@unique([salaId, anon])
   @@index([salaId, vistoEm])
 }
+
+/// Pedido de oração anônimo, mostrado a outra pessoa durante o terço
+model Intencao {
+  id       String   @id @default(cuid())
+  texto    String
+  anon     String   // id anônimo de quem pediu, só para não devolver o próprio pedido
+  rezada   Int      @default(0)
+  criadaEm DateTime @default(now())
+  ativa    Boolean  @default(true)
+
+  @@index([ativa, criadaEm])
+}
