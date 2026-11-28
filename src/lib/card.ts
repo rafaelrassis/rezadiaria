@@ -74,3 +74,69 @@ export async function compartilharCard(streak: number, total: number): Promise<"
     return "baixado";
   } catch { return "erro"; }
 }
+
+/** Card do retrospecto do Advento: quantos dias dos 26 foram rezados. */
+export async function gerarCardAdvento(rezados: number, total: number): Promise<Blob | null> {
+  const L = 1080, A = 1350;
+  const c = document.createElement("canvas");
+  c.width = L; c.height = A;
+  const x = c.getContext("2d");
+  if (!x) return null;
+
+  const g = x.createLinearGradient(0, 0, 0, A);
+  g.addColorStop(0, "#1a1430"); g.addColorStop(1, "#0b0e13");
+  x.fillStyle = g; x.fillRect(0, 0, L, A);
+
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillStyle = "#eef1f6"; x.font = "600 56px Georgia, serif";
+  x.fillText("Meu Advento", L / 2, 150);
+
+  // as quatro velas da coroa
+  const cores = ["#8b6fc4", "#8b6fc4", "#e08aa8", "#8b6fc4"];
+  cores.forEach((cor, k) => {
+    const cx = L / 2 - 180 + k * 120, base = 420;
+    x.fillStyle = cor; x.fillRect(cx - 16, base - 110, 32, 110);
+    x.beginPath(); x.ellipse(cx, base - 128, 11, 20, 0, 0, Math.PI * 2);
+    x.fillStyle = "#f0c462"; x.fill();
+  });
+
+  x.fillStyle = "#d9b26a"; x.font = "700 200px Georgia, serif";
+  x.fillText(`${rezados}`, L / 2, 680);
+  x.fillStyle = "#8b94a5"; x.font = "400 38px Georgia, serif";
+  x.fillText(`de ${total} dias rezados`, L / 2, 810);
+
+  // barra de progresso
+  const bw = 620, bx = (L - bw) / 2, by = 900;
+  x.fillStyle = "#2a3444"; x.fillRect(bx, by, bw, 14);
+  x.fillStyle = "#d9b26a"; x.fillRect(bx, by, Math.max(14, (bw * rezados) / Math.max(total, 1)), 14);
+
+  x.fillStyle = "#eef1f6"; x.font = "400 34px Georgia, serif";
+  x.fillText("Feliz Natal", L / 2, 1050);
+  x.fillStyle = "#6f7b8d"; x.font = "400 26px system-ui, sans-serif";
+  x.fillText("Vem rezar comigo", L / 2, 1180);
+  x.fillStyle = "#d9b26a"; x.font = "500 25px system-ui, sans-serif";
+  x.fillText(location.host, L / 2, 1232);
+
+  return new Promise((res) => c.toBlob((b) => res(b), "image/png", 0.92));
+}
+
+export async function compartilharAdvento(rezados: number, total: number) {
+  const b = await gerarCardAdvento(rezados, total);
+  if (!b) return "erro" as const;
+  const arq = new File([b], "meu-advento.png", { type: "image/png" });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.share && nav.canShare?.({ files: [arq] })) {
+    try {
+      await nav.share({ files: [arq], title: "Meu Advento", text: `Rezei ${rezados} dos ${total} dias deste Advento.` });
+      return "compartilhado" as const;
+    } catch {}
+  }
+  try {
+    const u = URL.createObjectURL(b);
+    const a = document.createElement("a");
+    a.href = u; a.download = "meu-advento.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+    return "baixado" as const;
+  } catch { return "erro" as const; }
+}

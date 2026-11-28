@@ -6,7 +6,7 @@ import { EXAME, ORACOES_NOITE } from "./exame";
 export type Devocao =
   | "terco" | "misericordia" | "ladainha" | "angelus" | "novena"
   | "advento" | "novena-natal" | "viasacra" | "maria" | "finados"
-  | "noite" | "crianca";
+  | "noite" | "crianca" | "rosario" | "rosario-completo";
 
 export type Passo = {
   t: string;
@@ -16,6 +16,10 @@ export type Passo = {
   n?: number;
   tot?: number;
   dez?: number;
+  /** dezena contínua no Rosário inteiro (1..20) */
+  dezGlobal?: number;
+  /** qual conjunto de mistérios, no Rosário */
+  parte?: number;
   guia?: string;
   resp?: string;
   lista?: string[];
@@ -32,6 +36,37 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
   const { novenaSlug, diaNovena = 1, diaSazonal = 1 } = opts;
   const p: Passo[] = [];
   p.push({ t: "Sinal da Cruz", x: "sinal" });
+
+  if (dev === "rosario" || dev === "rosario-completo") {
+    // O Rosário completo percorre vários conjuntos de mistérios numa só reza:
+    // 15 mistérios (gozosos, dolorosos, gloriosos) ou 20, incluindo os luminosos.
+    const ordem: Conjunto[] =
+      dev === "rosario"
+        ? ["gozosos", "dolorosos", "gloriosos"]
+        : ["gozosos", "luminosos", "dolorosos", "gloriosos"];
+
+    p.push({ t: "Creio", x: "credo" });
+    p.push({ t: "Pai Nosso", x: "pai" });
+    ["pela Fé", "pela Esperança", "pela Caridade"].forEach((s2, k) =>
+      p.push({ t: "Ave Maria", s: s2, x: "ave", n: k + 1, tot: 3 })
+    );
+    p.push({ t: "Glória ao Pai", x: "gloria" });
+
+    let dezGlobal = 0;
+    ordem.forEach((c, ci) => {
+      p.push({ t: M[c].nome, s: `${ci + 1}ª parte do Rosário`, x: "parte", parte: ci + 1 });
+      M[c].lista.forEach(([mist, med], d) => {
+        dezGlobal++;
+        p.push({ t: `${d + 1}º Mistério`, s: mist, med, x: "misterio", dez: d + 1, dezGlobal, parte: ci + 1 });
+        p.push({ t: "Pai Nosso", x: "pai", dez: d + 1, dezGlobal, parte: ci + 1 });
+        for (let n = 1; n <= 10; n++)
+          p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1, dezGlobal, parte: ci + 1 });
+        p.push({ t: "Glória ao Pai", x: "gloria", dez: d + 1, dezGlobal, parte: ci + 1 });
+        p.push({ t: "Ó meu Jesus", x: "fatima", dez: d + 1, dezGlobal, parte: ci + 1 });
+      });
+    });
+    p.push({ t: "Salve Rainha", x: "salve" });
+  }
 
   if (dev === "terco") {
     const m = M[conj];
@@ -171,6 +206,8 @@ const NOMES: Partial<Record<Devocao, string>> = {
   finados: "Oração pelos falecidos",
   noite: "Oração da Noite",
   crianca: "Terço das crianças",
+  rosario: "Rosário",
+  "rosario-completo": "Rosário completo",
 };
 
 export function nomeDevocao(dev: Devocao, conj: Conjunto, novenaSlug?: string): string {
@@ -189,6 +226,7 @@ export function partes(p: Passo): [string, string] {
   if (p.x === "lad") return [(p.lista ?? []).map((x) => `${x}, rogai por nós.`).join(" "), ""];
   if (p.x === "novenaDia" || p.x === "temaDia" || p.x === "proposito") return [[p.t, p.s, p.med].filter(Boolean).join(". "), ""];
   if (p.x === "estacao") return [`${p.t}. ${p.s ?? ""}. ${p.med ?? ""}`, ""];
+  if (p.x === "parte") return [`${p.t}.`, ""];
   if (p.x === "exame") return [`${p.t}. ${(p.lista ?? []).join(" ")}`, ""];
   if (p.x === "contricao") return [ORACOES_NOITE.contricao, ""];
   if (p.x === "entrega") return [ORACOES_NOITE.entrega, ""];

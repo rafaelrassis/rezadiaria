@@ -75,3 +75,23 @@ export const ehMesDeMaria = (hoje = new Date()) => hoje.getMonth() === 4;
 
 export const ehSextaDaQuaresma = (hoje = new Date()) =>
   tempoDe(hoje) === "quaresma" && hoje.getDay() === 5;
+
+/** Quantos dias do Advento a pessoa rezou, para o retrospecto de 24/12. */
+export function retrospectoAdvento(hist: string[], hoje = new Date()) {
+  const ano = hoje.getMonth() === 0 ? hoje.getFullYear() - 1 : hoje.getFullYear();
+  const ini = inicioAdvento(ano);
+  const fim = new Date(ano, 11, 25);
+  const total = Math.round((fim.getTime() - ini.getTime()) / dia);
+  const dentro = hist.filter((d) => {
+    const [a, m, x] = d.split("-").map(Number);
+    const data = new Date(a, m - 1, x);
+    return data >= ini && data < fim;
+  });
+  return { rezados: dentro.length, total, inicio: ini, fim };
+}
+
+/** O retrospecto aparece do dia 24/12 ao fim do tempo do Natal. */
+export function mostraRetrospecto(hoje = new Date()) {
+  const m = hoje.getMonth(), d = hoje.getDate();
+  return (m === 11 && d >= 24) || (m === 0 && d <= 13);
+}

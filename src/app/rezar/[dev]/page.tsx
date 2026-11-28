@@ -9,13 +9,18 @@ import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
+import Rosario from "@/components/Rosario";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
   "advento", "novena-natal", "viasacra", "maria", "finados", "noite", "crianca",
+  "rosario", "rosario-completo",
 ];
+
+/** devoções que seguem a estrutura de contas do rosário */
+const COM_ROSARIO = new Set<Devocao>(["terco", "rosario", "rosario-completo", "misericordia", "crianca"]);
 
 export default function Rezar({ params }: { params: Promise<{ dev: string }> }) {
   const { dev: devParam } = use(params);
@@ -167,7 +172,13 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         <div className="mid">
           <div className="conjunto">{nomeDevocao(dev, conj, novenaSlug)}</div>
           <div className="dezena">
-            {p.dez ? `Dezena ${p.dez} de 5` : dev === "novena" ? `Dia ${diaNov.current} de 9` : ""}
+            {p.dezGlobal
+              ? `Dezena ${p.dezGlobal} de ${dev === "rosario-completo" ? 20 : 15}`
+              : p.dez
+              ? `Dezena ${p.dez} de ${dev === "viasacra" ? 14 : 5}`
+              : dev === "novena"
+              ? `Dia ${diaNov.current} de 9`
+              : ""}
             {sala ? ` · sala ${sala}` : ""}
           </div>
         </div>
@@ -187,13 +198,19 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           </div>
         )}
         {temConta && <div className="conta">{p.n}</div>}
-        {temConta && (
-          <div className="contas">
-            {Array.from({ length: p.tot ?? 0 }, (_, k) => {
-              const n = k + 1;
-              return <div key={k} className={`b${n < (p.n ?? 0) ? " on" : n === p.n ? " now" : ""}`} />;
-            })}
+        {cfg.rosario && COM_ROSARIO.has(dev) ? (
+          <div style={{ marginTop: 14 }}>
+            <Rosario passo={p} compacto={temConta} />
           </div>
+        ) : (
+          temConta && (
+            <div className="contas">
+              {Array.from({ length: p.tot ?? 0 }, (_, k) => {
+                const n = k + 1;
+                return <div key={k} className={`b${n < (p.n ?? 0) ? " on" : n === p.n ? " now" : ""}`} />;
+              })}
+            </div>
+          )
         )}
         {texto && <div className="texto" dangerouslySetInnerHTML={{ __html: texto }} />}
         <div className="toque">
@@ -231,6 +248,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         <div className="row">
           <div>Modo família<small>letra grande</small></div>
           <Switch on={cfg.familia} onToggle={() => { salvar({ familia: !cfg.familia }); document.body.classList.toggle("familia", !cfg.familia); }} />
+        </div>
+        <div className="row">
+          <div>Mostrar o rosário<small>desenho das contas em vez das bolinhas</small></div>
+          <Switch on={cfg.rosario} onToggle={() => salvar({ rosario: !cfg.rosario })} />
         </div>
         <div className="row">
           <div>Modo contas<small>zona fixa de toque</small></div>

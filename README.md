@@ -10,6 +10,9 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | Recurso | Precisa de banco? |
 |---|---|
 | Santo Terço com os 4 conjuntos de mistérios (escolha automática pelo dia) | não |
+| **Rosário** — 15 mistérios de uma vez (150 Ave-Marias) | não |
+| **Rosário completo** — 20 mistérios, com os luminosos (200 Ave-Marias) | não |
+| **Rosário desenhado** na tela, com a conta da vez acesa | não |
 | Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
 | 3 novenas de 9 dias, com o dia avançando sozinho | não |
 | Contador de 1 a 10 com as contas visuais + vibração | não |
@@ -28,6 +31,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Terço das crianças** (uma dezena, linguagem simples) | não |
 | **Seletor de voz** — voz do aparelho ou pastas de MP3 gravados | não |
 | **Card de streak** compartilhável (PNG gerado no canvas) | não |
+| **Retrospecto do Advento** em 24/12, com card das quatro velas | não |
 | Evangelho do dia | não (API pública) |
 | **Corrente de intenções** — pedido anônimo rezado por outra pessoa | sim |
 | **Lembrete diário por notificação** | sim |
@@ -76,7 +80,8 @@ src/lib/tempos.ts     calendário litúrgico (Páscoa, Advento, Quaresma) — te
 src/lib/advento.ts    26 dias do Advento + velas da coroa
 src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
 src/lib/exame.ts      exame de consciência e orações da noite
-src/lib/card.ts       card de streak em PNG para compartilhar
+src/lib/card.ts       cards em PNG (streak e retrospecto do Advento)
+src/components/Rosario.tsx  rosário em SVG: 55 contas na coroa + pendente
 src/lib/audio.ts      vozes gravadas com fallback para o TTS
 src/lib/passos.ts     monta a sequência de cada devoção + partição do dueto
 src/lib/store.ts      localStorage (streak, intenções, config, posição)

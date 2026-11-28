@@ -9,6 +9,7 @@ import Switch from "@/components/Switch";
 import Liturgia from "@/components/Liturgia";
 import Notificacao from "@/components/Notificacao";
 import Sazonais from "@/components/Sazonais";
+import Retrospecto from "@/components/Retrospecto";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
 
@@ -113,8 +114,18 @@ export default function Menu() {
           onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
       </div>
 
+      <Retrospecto />
+
       <Sazonais />
 
+      <button className="card" onClick={() => r.push("/rezar/rosario")}>
+        <div><div className="t">Rosário</div><div className="d">Os 15 mistérios de uma vez · 150 Ave-Marias</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/rosario-completo")}>
+        <div><div className="t">Rosário completo</div><div className="d">Os 20 mistérios, com os luminosos · 200 Ave-Marias</div></div>
+        <div className="seta">›</div>
+      </button>
       <button className="card" onClick={() => r.push("/rezar/misericordia")}>
         <div><div className="t">Terço da Misericórdia</div><div className="d">Coroinha da Divina Misericórdia</div></div>
         <div className="seta">›</div>
