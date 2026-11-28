@@ -158,8 +158,22 @@ crianças no modo família, então o pedido passa por três camadas:
 passar** — um filtro que recusa "pela saúde da minha mãe" é pior que não ter
 filtro.
 
-Ainda não existe uma tela de administração para revisar os pedidos; por
-enquanto isso se faz direto no banco (`Intencao.revisada` e `Intencao.ativa`).
+### Tela de moderação
+
+`/admin` lista os pedidos denunciados, ativos ou removidos, com três ações:
+
+- **Aprovar** — volta a circular e fica imune a novas denúncias (`revisada`)
+- **Remover** — sai de circulação
+- **Restaurar** — volta a circular e zera as denúncias
+
+Mostra também os números do momento: pedidos ativos, denunciados sem revisar,
+aparelhos com lembrete ligado, salas criadas e quantas pessoas estão rezando
+neste minuto.
+
+A autenticação é por `ADMIN_SECRET` no header `x-admin-key`, comparado em tempo
+constante (`timingSafeEqual`). **Sem essa variável, `/admin` e `/api/admin`
+ficam desligados** e respondem 503 — um deploy esquecido não expõe nada.
+`robots.txt` bloqueia `/admin` e `/api/`.
 
 ## Decisões e limitações conhecidas
 
