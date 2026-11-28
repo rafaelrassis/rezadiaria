@@ -28,6 +28,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+        {/*
+          beforeinstallprompt dispara antes do React hidratar. Se o listener só
+          for registrado num useEffect, o evento já passou e o convite de
+          instalação nunca aparece. Por isso ele é capturado aqui, antes de tudo.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{
+              window.__bip=null;
+              window.addEventListener('beforeinstallprompt',function(e){
+                e.preventDefault();window.__bip=e;
+                window.dispatchEvent(new Event('bip-pronto'));
+              });
+              window.addEventListener('appinstalled',function(){
+                window.__bip=null;window.dispatchEvent(new Event('bip-instalado'));
+              });
+            }catch(_){}})();`,
+          }}
+        />
       </head>
       <body>
         {children}

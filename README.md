@@ -175,6 +175,19 @@ constante (`timingSafeEqual`). **Sem essa variável, `/admin` e `/api/admin`
 ficam desligados** e respondem 503 — um deploy esquecido não expõe nada.
 `robots.txt` bloqueia `/admin` e `/api/`.
 
+## O convite de instalação
+
+`beforeinstallprompt` dispara **antes** do React hidratar. Um listener dentro de
+`useEffect` chega tarde, o evento se perde e o convite nunca aparece — foi
+exatamente o que aconteceu no primeiro deploy. Por isso o evento é capturado
+por um script inline no `<head>` (`layout.tsx`), que o guarda em `window.__bip`
+e avisa a página por um evento próprio.
+
+Quando mesmo assim não houver evento (Firefox, Samsung Internet, um Chrome que
+já instalou o app antes), o card continua aparecendo com o passo a passo manual
+em vez de sumir calado. No iPhone ele já nasce assim, porque o Safari não
+oferece instalação programática.
+
 ## Decisões e limitações conhecidas
 
 - **Áudio**: por padrão usa a voz do aparelho (`speechSynthesis`). No Android soa bem;
