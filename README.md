@@ -39,7 +39,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Card de streak** compartilhável (PNG gerado no canvas) | não |
 | **Retrospecto do Advento** em 24/12, com card das quatro velas | não |
 | Evangelho do dia | não (API pública) |
-| **Corrente de intenções** — pedido anônimo rezado por outra pessoa | sim |
+| **Corrente de intenções** — pedido anônimo rezado por outra pessoa, com filtro e denúncia | sim |
 | **Lembrete diário por notificação** | sim |
 | **Rezar em grupo** (sala por código, quem está rezando agora) | sim |
 
@@ -137,6 +137,29 @@ Ave-Marias). Dali saem o total de Ave-Marias de sempre, as devoções mais
 rezadas e o próximo marco: 7, 30, 54 (a novena de 54 dias), 100 e 365 dias
 seguidos; 1.000, 5.000, 10.000 e 54.000 Ave-Marias. Guarda as últimas 2.000
 linhas, o bastante para anos.
+
+## Moderação da corrente de intenções
+
+O texto de um estranho aparece na tela de quem está rezando, inclusive de
+crianças no modo família, então o pedido passa por três camadas:
+
+1. **Filtro automático** (`src/lib/moderacao.ts`), rodado no servidor e também
+   no cliente para avisar antes de enviar: recusa links, e-mail, telefone, CPF
+   ou CEP, pedido de dinheiro ou PIX, caixa alta, caracteres repetidos, texto
+   curto demais e uma lista de termos ofensivos, com acentos normalizados para
+   que `MÉRDA` não passe.
+2. **Limite de volume**: três pedidos por pessoa por dia, e os pedidos expiram
+   em 30 dias.
+3. **Denúncia**: quem recebe o pedido tem um botão ⚑ ao lado dele. Uma denúncia
+   por pessoa; com três, o pedido sai de circulação sozinho. Um pedido com
+   `revisada = true` (conferido por um humano) não cai por denúncia.
+
+19 testes cobrem o filtro, entre eles 8 pedidos legítimos que **precisam
+passar** — um filtro que recusa "pela saúde da minha mãe" é pior que não ter
+filtro.
+
+Ainda não existe uma tela de administração para revisar os pedidos; por
+enquanto isso se faz direto no banco (`Intencao.revisada` e `Intencao.ativa`).
 
 ## Decisões e limitações conhecidas
 

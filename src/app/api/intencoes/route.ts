@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
+import { moderar } from "@/lib/moderacao";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,8 @@ export async function POST(req: Request) {
     texto = (b.texto ?? "").trim().slice(0, 140);
     anon = (b.anon ?? "anon").slice(0, 24);
   } catch {}
-  if (texto.length < 3) return NextResponse.json({ erro: "texto" }, { status: 400 });
+  const v = moderar(texto);
+  if (!v.ok) return NextResponse.json({ erro: "moderacao", motivo: v.motivo }, { status: 422 });
 
   // trava simples contra enxurrada: 3 pedidos por pessoa por dia
   const hoje = new Date(Date.now() - 86400000);

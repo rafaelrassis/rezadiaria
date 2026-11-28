@@ -55,15 +55,32 @@ export async function sortearIntencao(): Promise<IntencaoPublica | null> {
   } catch { return null; }
 }
 
-export async function pedirOracao(texto: string): Promise<"ok" | "limite" | "erro"> {
+export type RespostaPedido = { estado: "ok" | "limite" | "recusado" | "erro"; motivo?: string };
+
+export async function pedirOracao(texto: string): Promise<RespostaPedido> {
   try {
     const r = await fetch("/api/intencoes", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ texto, anon: anonId() }),
     });
-    if (r.ok) return "ok";
-    if (r.status === 429) return "limite";
-    return "erro";
-  } catch { return "erro"; }
+    if (r.ok) return { estado: "ok" };
+    if (r.status === 429) return { estado: "limite" };
+    if (r.status === 422) {
+      const j = (await r.json().catch(() => ({}))) as { motivo?: string };
+      return { estado: "recusado", motivo: j.motivo };
+    }
+    return { estado: "erro" };
+  } catch { return { estado: "erro" }; }
+}
+
+export async function denunciarIntencao(id: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/intencoes/${encodeURIComponent(id)}/denunciar`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
 }

@@ -48,12 +48,28 @@ model Presenca {
 
 /// Pedido de oração anônimo, mostrado a outra pessoa durante o terço
 model Intencao {
-  id       String   @id @default(cuid())
-  texto    String
-  anon     String   // id anônimo de quem pediu, só para não devolver o próprio pedido
-  rezada   Int      @default(0)
-  criadaEm DateTime @default(now())
-  ativa    Boolean  @default(true)
+  id        String   @id @default(cuid())
+  texto     String
+  anon      String   // id anônimo de quem pediu, só para não devolver o próprio pedido
+  rezada    Int      @default(0)
+  criadaEm  DateTime @default(now())
+  ativa     Boolean  @default(true)
+  denuncias Int      @default(0)
+  /// marcada por um humano depois de revisar; pedidos revisados não caem por denúncia
+  revisada  Boolean  @default(false)
+
+  denunciasFeitas Denuncia[]
 
   @@index([ativa, criadaEm])
+}
+
+/// Uma denúncia por pessoa por pedido
+model Denuncia {
+  id         String   @id @default(cuid())
+  intencaoId String
+  intencao   Intencao @relation(fields: [intencaoId], references: [id], onDelete: Cascade)
+  anon       String
+  criadaEm   DateTime @default(now())
+
+  @@unique([intencaoId, anon])
 }

@@ -3,7 +3,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { M, O, conjuntoDeHoje, Conjunto, NOVENAS } from "@/lib/oracoes";
 import { diaDoAdvento, diaNovenaNatal } from "@/lib/tempos";
-import { sortearIntencao, IntencaoPublica } from "@/lib/grupoClient";
+import { sortearIntencao, denunciarIntencao, IntencaoPublica } from "@/lib/grupoClient";
 import { Devocao, Passo, montar, nomeDevocao, partes } from "@/lib/passos";
 import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, Cfg } from "@/lib/store";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -44,6 +44,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const diaNov = useRef(1);
   const diaSaz = useRef(1);
   const [corrente, setCorrente] = useState<IntencaoPublica | null>(null);
+  const [denunciada, setDenunciada] = useState(false);
   const buscouCorrente = useRef(false);
 
   useEffect(() => {
@@ -215,8 +216,24 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         )}
         {intencao && <div className="intencao">por {intencao}</div>}
         {corrente && p.dez === 3 && (
-          <div className="intencao" style={{ borderStyle: "dashed" }}>
-            alguém pediu: {corrente.texto}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14 }}>
+            <div className="intencao" style={{ borderStyle: "dashed", marginTop: 0 }}>
+              alguém pediu: {corrente.texto}
+            </div>
+            <button
+              className="ico"
+              title="denunciar este pedido"
+              style={{ fontSize: 14, opacity: denunciada ? 0.4 : 1 }}
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (denunciada) return;
+                setDenunciada(true);
+                await denunciarIntencao(corrente.id);
+                setCorrente(null);
+              }}
+            >
+              ⚑
+            </button>
           </div>
         )}
         {temConta && <div className="conta">{p.n}</div>}
