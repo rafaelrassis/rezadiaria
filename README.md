@@ -188,6 +188,11 @@ já instalou o app antes), o card continua aparecendo com o passo a passo manual
 em vez de sumir calado. No iPhone ele já nasce assim, porque o Safari não
 oferece instalação programática.
 
+"Agora não" esconde o card, mas **não fecha a porta**: a mesma instalação fica
+em Ajustes → Aplicativo, que ignora o dispensado e mostra "App instalado ✓"
+quando já estiver. A lógica mora em `src/hooks/useInstalar.ts`, usada pelo card
+e por Ajustes.
+
 ## Decisões e limitações conhecidas
 
 - **Áudio**: por padrão usa a voz do aparelho (`speechSynthesis`). No Android soa bem;

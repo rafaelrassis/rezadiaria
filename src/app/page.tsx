@@ -12,6 +12,7 @@ import Sazonais from "@/components/Sazonais";
 import Retrospecto from "@/components/Retrospecto";
 import Instalar from "@/components/Instalar";
 import Historico from "@/components/Historico";
+import InstalarAjustes from "@/components/InstalarAjustes";
 import Tema from "@/components/Tema";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
@@ -230,6 +231,9 @@ export default function Menu() {
           <div>Mostrar o texto das orações</div>
           <Switch on={cfg.ler} onToggle={() => salvar({ ler: !cfg.ler })} />
         </div>
+        <h3 style={{ marginTop: 14 }}>Aplicativo</h3>
+        <InstalarAjustes />
+
         <h3 style={{ marginTop: 14 }}>Leitura</h3>
         <div className="row">
           <div>Tamanho da letra</div>
