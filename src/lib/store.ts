@@ -17,11 +17,16 @@ export const diaStr = (d = new Date()) => {
 export type Cfg = {
   ler: boolean; audio: boolean; dueto: boolean; vel: number;
   familia: boolean; contas: boolean; hora: string; notif: boolean;
+  /** 0 normal · 1 grande · 2 enorme — para quem enxerga pouco */
+  fonte: number;
+  /** "escuro" (padrão) ou "claro", para rezar no sol */
+  tema: string;
   voz: string; corrente: boolean; rosario: boolean; arrastar: boolean; tato: boolean; clique: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
+  fonte: 0, tema: "escuro",
   voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true, clique: false,
 };
 
@@ -36,11 +41,44 @@ export const getCfg = (): Cfg => {
 export const setCfg = (c: Cfg) => s("terco_cfg", c);
 
 export const getHist = (): string[] => j<string[]>("terco_hist", []);
-export const marcarHoje = () => {
+
+/** Uma linha por reza concluída, para o histórico e os marcos. */
+export type Registro = { d: string; dev: string; aves: number };
+export const getRegistro = (): Registro[] => j<Registro[]>("terco_registro", []);
+
+export const marcarHoje = (dev = "terco", aves = 0) => {
   const h = getHist(), d = diaStr();
   if (!h.includes(d)) { h.push(d); s("terco_hist", h); }
+  const r = getRegistro();
+  r.push({ d, dev, aves });
+  // guarda no máximo 2000 linhas, o bastante para anos de reza
+  s("terco_registro", r.slice(-2000));
   return h;
 };
+
+/** Ave-Marias rezadas desde sempre. */
+export const totalAves = (r = getRegistro()) => r.reduce((a, x) => a + (x.aves || 0), 0);
+
+/** Quantas vezes cada devoção foi rezada, da mais frequente para a menos. */
+export function porDevocao(r = getRegistro()): { dev: string; n: number }[] {
+  const m = new Map<string, number>();
+  for (const x of r) m.set(x.dev, (m.get(x.dev) ?? 0) + 1);
+  return [...m.entries()].map(([dev, n]) => ({ dev, n })).sort((a, b) => b.n - a.n);
+}
+
+export type Marco = { nome: string; alvo: number; atual: number; tipo: "dias" | "aves" };
+
+/** Próximo marco de dias seguidos e de Ave-Marias. */
+export function marcos(diasSeguidos: number, aves: number): Marco[] {
+  const metasDias = [7, 30, 54, 100, 365];
+  const metasAves = [1000, 5000, 10000, 54000];
+  const out: Marco[] = [];
+  const d = metasDias.find((m) => diasSeguidos < m);
+  if (d) out.push({ nome: d === 54 ? "Novena de 54 dias" : `${d} dias seguidos`, alvo: d, atual: diasSeguidos, tipo: "dias" });
+  const a = metasAves.find((m) => aves < m);
+  if (a) out.push({ nome: `${a.toLocaleString("pt-BR")} Ave-Marias`, alvo: a, atual: aves, tipo: "aves" });
+  return out;
+}
 export const streak = (h = getHist()) => {
   const set = new Set(h);
   const d = new Date();

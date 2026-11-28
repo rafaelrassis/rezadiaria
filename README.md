@@ -16,7 +16,9 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rezar arrastando o dedo** pelas contas, como num rosário de verdade | não |
 | **Vibração tátil** diferente por tipo de conta — dá para rezar sem olhar | não |
 | **Clique sonoro** com o mesmo ritmo, para iPhone (que não vibra) | não |
-| **Convite de instalação** na tela de início, com passo a passo no iOS | não |
+| **Convite de instalação** no topo da tela, com passo a passo no iOS | não |
+| **Tamanho da letra** em 3 níveis e **tema claro**, para rezar no sol | não |
+| **Sua caminhada**: Ave-Marias de sempre, devoções mais rezadas, próximo marco | não |
 | Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
 | 3 novenas de 9 dias, com o dia avançando sozinho | não |
 | Contador de 1 a 10 com as contas visuais + vibração | não |
@@ -117,6 +119,24 @@ O iPhone ignora `navigator.vibrate`, então o mesmo ritmo sai em cliques curtos
 pelo Web Audio (um "toc" de conta de madeira). O app liga isso sozinho em
 aparelho que não vibra; dá para alternar em Ajustes. O iOS só libera áudio
 dentro de um gesto, então `destravarSom()` é chamado no primeiro toque.
+
+## Acessibilidade
+
+O público do app tende a ser mais velho, então isso não é detalhe:
+
+- **Tamanho da letra** em três níveis (Ajustes → Leitura), que cresce título,
+  contador, meditações e os cards da tela inicial
+- **Tema claro** para quem reza de dia ou enxerga mal no escuro
+- **Modo família** com letra enorme, para rezar em voz alta ou projetar na TV
+- **Rezar sem olhar** pelo tato ou pelo som, descrito acima
+
+## Marcos e histórico
+
+Cada reza concluída grava uma linha em `terco_registro` (data, devoção,
+Ave-Marias). Dali saem o total de Ave-Marias de sempre, as devoções mais
+rezadas e o próximo marco: 7, 30, 54 (a novena de 54 dias), 100 e 365 dias
+seguidos; 1.000, 5.000, 10.000 e 54.000 Ave-Marias. Guarda as últimas 2.000
+linhas, o bastante para anos.
 
 ## Decisões e limitações conhecidas
 

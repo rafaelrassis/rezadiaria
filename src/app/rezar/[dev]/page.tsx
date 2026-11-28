@@ -10,6 +10,7 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
 import Rosario, { posicaoNoRosario } from "@/components/Rosario";
+import Tema from "@/components/Tema";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
@@ -113,7 +114,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     if (!p) return;
     setPos({ dev, conj, i, novena: novenaSlug, dia: diaNov.current });
     if (p.x === "fim") {
-      marcarHoje();
+      const aves = passosRef.current.filter((x) => x.x === "ave" || x.x === "paixao").length;
+      marcarHoje(dev, aves);
       if (dev === "novena") avancarNovena(novenaSlug);
       cancelar();
     }
@@ -186,6 +188,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
 
   return (
     <div className="tela">
+      <Tema cfg={cfg} />
       <header>
         <button className="ico" onClick={() => { cancelar(); r.push("/"); }} aria-label="voltar">‹</button>
         <div className="mid">
@@ -271,8 +274,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           </div>
         </div>
         <div className="row">
-          <div>Modo família<small>letra grande</small></div>
-          <Switch on={cfg.familia} onToggle={() => { salvar({ familia: !cfg.familia }); document.body.classList.toggle("familia", !cfg.familia); }} />
+          <div>Modo família<small>letra grande, para a TV ou em voz alta</small></div>
+          <Switch on={cfg.familia} onToggle={() => salvar({ familia: !cfg.familia })} />
         </div>
         <div className="row">
           <div>Mostrar o rosário<small>desenho das contas em vez das bolinhas</small></div>

@@ -2,6 +2,19 @@
 :root{--bg:#0e1116;--bg2:#141922;--bg3:#1b2230;--ink:#eef1f6;--dim:#8b94a5;--gold:#d9b26a;--gold2:#5d4c2c;--line:#222a36;
   --f-tit:29px;--f-sub:19px;--f-conta:76px;--f-txt:19px}
 body.familia{--f-tit:42px;--f-sub:28px;--f-conta:112px;--f-txt:27px}
+body.fonte1{--f-tit:36px;--f-sub:24px;--f-conta:94px;--f-txt:24px}
+body.fonte2{--f-tit:46px;--f-sub:30px;--f-conta:118px;--f-txt:30px}
+body.fonte1 .medit,body.fonte1 .d,body.fonte1 .nota{font-size:15px}
+body.fonte2 .medit,body.fonte2 .d,body.fonte2 .nota{font-size:18px}
+body.fonte1 .card .t{font-size:24px}
+body.fonte2 .card .t{font-size:28px}
+body.claro{--bg:#f7f4ee;--bg2:#fffdf8;--bg3:#efe9dd;--ink:#1b1b1d;--dim:#6a6861;
+  --gold:#9a7122;--gold2:#d8c79a;--line:#e2dacb}
+body.claro .b{background:#d9d1c0}
+body.claro .cal i{background:#ddd5c4}
+body.claro .texto{color:#2a2a2c}
+body.claro .toque{color:#8d897f}
+body.claro .sheet{background:rgba(40,36,28,.45)}
 html,body{height:100%;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

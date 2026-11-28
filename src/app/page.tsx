@@ -11,6 +11,8 @@ import Notificacao from "@/components/Notificacao";
 import Sazonais from "@/components/Sazonais";
 import Retrospecto from "@/components/Retrospecto";
 import Instalar from "@/components/Instalar";
+import Historico from "@/components/Historico";
+import Tema from "@/components/Tema";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
 
@@ -39,8 +41,6 @@ export default function Menu() {
     setPronto(true);
   }, []);
 
-  useEffect(() => { document.body.classList.toggle("familia", cfg.familia); }, [cfg.familia]);
-
   useEffect(() => {
     // só oferece uma voz gravada se ela tiver de fato os arquivos
     Promise.all(VOZES.map(async (v) => ((await vozDisponivel(v.id)) ? v.id : null)))
@@ -62,6 +62,9 @@ export default function Menu() {
 
   return (
     <div className="tela scroll">
+      <Tema cfg={cfg} />
+      <Instalar />
+
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
           <div className="marca">Reza <em>Diária</em></div>
@@ -115,8 +118,6 @@ export default function Menu() {
           onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
       </div>
 
-      <Instalar />
-
       <Retrospecto />
 
       <Sazonais />
@@ -161,6 +162,8 @@ export default function Menu() {
         <div><div className="t">Corrente de intenções</div><div className="d">Peça oração e reze pelo pedido de um estranho</div></div>
         <div className="seta">›</div>
       </button>
+
+      <Historico diasSeguidos={n} />
 
       <Liturgia />
 
@@ -227,6 +230,26 @@ export default function Menu() {
           <div>Mostrar o texto das orações</div>
           <Switch on={cfg.ler} onToggle={() => salvar({ ler: !cfg.ler })} />
         </div>
+        <h3 style={{ marginTop: 14 }}>Leitura</h3>
+        <div className="row">
+          <div>Tamanho da letra</div>
+          <div className="vel">
+            {[[0, "A"], [1, "A+"], [2, "A++"]].map(([v, l]) => (
+              <button key={String(v)} className={cfg.fonte === v ? "on" : ""}
+                onClick={() => salvar({ fonte: v as number })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <div>Tema</div>
+          <div className="vel">
+            {[["escuro", "Escuro"], ["claro", "Claro"]].map(([v, l]) => (
+              <button key={v} className={cfg.tema === v ? "on" : ""}
+                onClick={() => salvar({ tema: v })}>{l}</button>
+            ))}
+          </div>
+        </div>
+
         <h3 style={{ marginTop: 14 }}>Voz</h3>
         {VOZES.filter((v) => vozesOk.includes(v.id)).map((v) => (
           <button key={v.id} className={`opt${cfg.voz === v.id ? " sel" : ""}`} onClick={() => salvar({ voz: v.id })}>
