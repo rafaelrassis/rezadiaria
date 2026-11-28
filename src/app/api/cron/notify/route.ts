@@ -26,6 +26,9 @@ export async function GET(req: Request) {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:contato@example.com", pub, priv);
 
   const agora = new Date();
+  // ?todos=1 ignora o horário escolhido e envia para todo mundo.
+  // Serve ao cron 1x/dia do plano Hobby da Vercel; de hora em hora, use o GitHub Actions.
+  const todos = new URL(req.url).searchParams.get("todos") === "1";
   const inscricoes = await db().inscricao.findMany({ where: { ativa: true } });
 
   let enviadas = 0, removidas = 0;
@@ -33,7 +36,7 @@ export async function GET(req: Request) {
     // hora local do aparelho
     const local = new Date(agora.getTime() - ins.tzOffset * 60000);
     const [h] = ins.hora.split(":").map(Number);
-    if (local.getUTCHours() !== h) continue;
+    if (!todos && local.getUTCHours() !== h) continue;
     // não manda duas vezes no mesmo dia
     if (ins.enviadaEm && ins.enviadaEm.toISOString().slice(0, 10) === agora.toISOString().slice(0, 10)) continue;
 

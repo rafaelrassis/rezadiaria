@@ -43,8 +43,21 @@ npm run db:push          # cria as tabelas
 ```
 
 Na Vercel: adicione as mesmas variáveis em Settings → Environment Variables.
-O `vercel.json` já registra o cron de hora em hora (`/api/cron/notify`), que envia
-para cada aparelho no horário que ele escolheu, respeitando o fuso.
+
+**Cron no plano Hobby (grátis):** a Vercel só permite cron 1x/dia no Hobby, então o
+`vercel.json` dispara `/api/cron/notify?todos=1` às 20h de Brasília — todo mundo recebe
+no mesmo horário.
+
+Para respeitar o horário que cada um escolheu, o `.github/workflows/lembrete.yml`
+chama a rota de hora em hora pelo GitHub Actions (grátis em repo público). Basta criar
+dois secrets no repo:
+
+```bash
+gh secret set CRON_SECRET --body "o-mesmo-do-.env"
+gh secret set APP_URL --body "https://seu-app.vercel.app"
+```
+
+Com o Actions ligado, você pode remover o bloco `crons` do `vercel.json`.
 
 ## Estrutura
 
