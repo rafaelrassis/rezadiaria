@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Inscrição de push de um aparelho, com o horário em que quer ser lembrado
+model Inscricao {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  hora      String   @default("20:00") // HH:MM no fuso do usuário
+  tzOffset  Int      @default(180)     // minutos (Brasil = 180)
+  ativa     Boolean  @default(true)
+  criadaEm  DateTime @default(now())
+  enviadaEm DateTime?
+
+  @@index([ativa, hora])
+}
+
+/// Sala de terço em grupo, identificada por um código curto
+model Sala {
+  id        String      @id @default(cuid())
+  codigo    String      @unique
+  nome      String?
+  intencao  String?
+  criadaEm  DateTime    @default(now())
+  presencas Presenca[]
+}
+
+/// Presença de um participante, renovada a cada ping
+model Presenca {
+  id         String   @id @default(cuid())
+  salaId     String
+  sala       Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon       String   // id anônimo gerado no aparelho
+  passo      Int      @default(0)
+  total      Int      @default(1)
+  vistoEm    DateTime @default(now())
+
+  @@unique([salaId, anon])
+  @@index([salaId, vistoEm])
+}

@@ -1,0 +1,86 @@
+# Terço
+
+App de oração (PWA) para rezar o terço: contador de Ave-Marias, mistérios do dia,
+meditações, áudio guiado em dueto, streak, intenções por dezena e terço em grupo.
+
+**Stack:** Next.js 16 (App Router) · TypeScript · Prisma · PostgreSQL · Web Push
+
+## O que tem
+
+| Recurso | Precisa de banco? |
+|---|---|
+| Santo Terço com os 4 conjuntos de mistérios (escolha automática pelo dia) | não |
+| Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
+| 3 novenas de 9 dias, com o dia avançando sozinho | não |
+| Contador de 1 a 10 com as contas visuais + vibração | não |
+| Meditação curta em cada um dos 20 mistérios | não |
+| **Áudio guiado em dueto** — a voz reza a 1ª parte e silencia na sua | não |
+| Wake Lock (a tela não apaga rezando) | não |
+| Streak + calendário de 36 dias | não |
+| Intenções por dezena (aparecem na tela ao rezar) | não |
+| Modo família (letra grande) e modo contas (zona fixa de toque) | não |
+| Instalável offline (PWA) | não |
+| Evangelho do dia | não (API pública) |
+| **Lembrete diário por notificação** | sim |
+| **Rezar em grupo** (sala por código, quem está rezando agora) | sim |
+
+Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
+
+## Rodando
+
+```bash
+npm install
+cp .env.example .env     # opcional: só para grupo + lembrete
+npm run dev              # http://localhost:3000
+```
+
+### Para habilitar grupo e lembrete diário
+
+```bash
+npm run vapid            # gera VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / CRON_SECRET
+# cole no .env, junto com a DATABASE_URL
+npm run db:push          # cria as tabelas
+```
+
+Na Vercel: adicione as mesmas variáveis em Settings → Environment Variables.
+O `vercel.json` já registra o cron de hora em hora (`/api/cron/notify`), que envia
+para cada aparelho no horário que ele escolheu, respeitando o fuso.
+
+## Estrutura
+
+```
+src/lib/oracoes.ts    textos das orações, mistérios, meditações, novenas
+src/lib/passos.ts     monta a sequência de cada devoção + partição do dueto
+src/lib/store.ts      localStorage (streak, intenções, config, posição)
+src/hooks/useAudio.ts reprodutor dueto com speechSynthesis
+src/hooks/useWakeLock.ts
+src/app/rezar/[dev]/  tela de oração
+src/app/grupo/        salas
+src/app/api/          liturgia, push, cron, grupo
+public/sw.js          service worker (offline + push)
+```
+
+## Decisões e limitações conhecidas
+
+- **Áudio**: usa a voz do próprio aparelho (`speechSynthesis`). No Android soa bem;
+  no iOS a voz pt-BR é mais pobre. Para uma experiência de verdade, o próximo passo é
+  gravar ~2 min de áudio real (as 6 orações) e tocar os arquivos em vez do TTS.
+- **Fontes**: carregadas via `<link>` do Google Fonts em vez de `next/font`, para o
+  build não depender de rede. Para offline perfeito, faça self-host com `next/font/local`.
+- **Prisma lazy**: o client é criado sob demanda (`db()`), nunca na carga do módulo,
+  para que um deploy sem banco não derrube o app.
+- **Grupo**: presença anônima (id aleatório no aparelho), janela de 60s, polling de 10s.
+  Sem contas, sem nomes. Para muita gente ao mesmo tempo, trocar o polling por SSE.
+- **Evangelho do dia**: vem de uma API pública de liturgia e mostra apenas um trecho
+  curto com a referência, em cache de 1h.
+- `npm audit` acusa 4 vulnerabilidades **high** em dependências do CLI do Prisma
+  (`effect`, `deepmerge-ts`), sem correção publicada ainda. São `devDependencies`,
+  não entram no bundle de produção.
+
+## Próximos passos sugeridos
+
+1. Áudio gravado por voz real (maior ganho de todos)
+2. Terço cantado (Ave Maria entre as dezenas)
+3. Ofício de Nossa Senhora
+4. Corrente de intenções: pedir oração anônima, outros rezam por você
+5. SSE no lugar do polling nas salas

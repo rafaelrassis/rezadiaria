@@ -1,0 +1,219 @@
+"use client";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { M, O, conjuntoDeHoje, Conjunto, NOVENAS } from "@/lib/oracoes";
+import { Devocao, Passo, montar, nomeDevocao, partes } from "@/lib/passos";
+import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, Cfg } from "@/lib/store";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { useReprodutor } from "@/hooks/useAudio";
+import Sheet from "@/components/Sheet";
+import Switch from "@/components/Switch";
+import { pingGrupo } from "@/lib/grupoClient";
+
+const DEVS: Devocao[] = ["terco", "misericordia", "ladainha", "angelus", "novena"];
+
+export default function Rezar({ params }: { params: Promise<{ dev: string }> }) {
+  const { dev: devParam } = use(params);
+  const dev = (DEVS.includes(devParam as Devocao) ? devParam : "terco") as Devocao;
+  const qs = useSearchParams();
+  const r = useRouter();
+
+  const novenaSlug = qs.get("n") ?? NOVENAS[0].slug;
+  const sala = qs.get("sala");
+  const retomar = qs.get("retomar") === "1";
+
+  const [pronto, setPronto] = useState(false);
+  const [conj, setConj] = useState<Conjunto>("gloriosos");
+  const [cfg, setC] = useState<Cfg>(getCfg());
+  const [i, setI] = useState(0);
+  const [pausado, setPausado] = useState(true);
+  const [shCfg, setShCfg] = useState(false);
+  const [int, setInt] = useState<string[]>([]);
+  const diaNov = useRef(1);
+
+  useEffect(() => {
+    const p = getPos();
+    setConj((p?.conj as Conjunto) ?? conjuntoDeHoje());
+    diaNov.current = getNovena(novenaSlug).dia;
+    setC(getCfg());
+    setInt(getIntencoes());
+    setPronto(true);
+  }, [novenaSlug]);
+
+  const passos = useMemo<Passo[]>(
+    () => (pronto ? montar(dev, conj, novenaSlug, diaNov.current) : []),
+    [pronto, dev, conj, novenaSlug]
+  );
+
+  useEffect(() => {
+    if (!pronto || !passos.length) return;
+    const p = getPos();
+    if (retomar && p && p.dev === dev) setI(Math.min(p.i, passos.length - 1));
+  }, [pronto, passos.length, retomar, dev]);
+
+  const iRef = useRef(0); iRef.current = i;
+  const passosRef = useRef<Passo[]>([]); passosRef.current = passos;
+
+  const { tocar, cancelar } = useReprodutor({
+    partesDoPasso: () => partes(passosRef.current[iRef.current]),
+    fim: () => iRef.current >= passosRef.current.length - 1,
+    avancar: () => setI((v) => Math.min(v + 1, passosRef.current.length - 1)),
+    dueto: cfg.dueto,
+    vel: cfg.vel,
+  });
+
+  useWakeLock(pronto);
+
+  // áudio: começa/para conforme o estado
+  useEffect(() => {
+    if (!pronto) return;
+    if (cfg.audio && !pausado) tocar();
+    else cancelar();
+  }, [cfg.audio, pausado, pronto, tocar, cancelar]);
+
+  useEffect(() => { if (cfg.audio && pronto) setPausado(false); }, [cfg.audio, pronto]);
+  useEffect(() => () => { cancelar(); }, [cancelar]);
+
+  const p = passos[i];
+
+  // persistência + conclusão + ping da sala
+  useEffect(() => {
+    if (!p) return;
+    setPos({ dev, conj, i, novena: novenaSlug, dia: diaNov.current });
+    if (p.x === "fim") {
+      marcarHoje();
+      if (dev === "novena") avancarNovena(novenaSlug);
+      cancelar();
+    }
+  }, [i, p, dev, conj, novenaSlug, cancelar]);
+
+  useEffect(() => {
+    if (!sala || !p || p.x === "fim") return;
+    pingGrupo(sala, i, passos.length);
+    const t = setInterval(() => pingGrupo(sala, iRef.current, passosRef.current.length), 20000);
+    return () => clearInterval(t);
+  }, [sala, p, i, passos.length]);
+
+  const avancar = useCallback(() => {
+    setI((v) => {
+      if (v >= passosRef.current.length - 1) return v;
+      if (navigator.vibrate) navigator.vibrate(12);
+      return v + 1;
+    });
+  }, []);
+
+  const clique = () => {
+    if (cfg.audio) { setPausado((v) => !v); return; }
+    avancar();
+  };
+  const salvar = (x: Partial<Cfg>) => { const n = { ...cfg, ...x }; setC(n); setCfg(n); };
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); clique(); }
+      if (e.key === "ArrowLeft") { cancelar(); setI((v) => Math.max(0, v - 1)); }
+      if (e.key === "Escape") r.push("/");
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  if (!pronto || !p)
+    return (
+      <div className="tela">
+        <header><span className="ico">‹</span><div className="mid"><div className="conjunto">&nbsp;</div><div className="dezena" /></div></header>
+        <main className="palco"><div className="titulo">Sinal da Cruz</div></main>
+        <div className="prog"><i style={{ width: "0%" }} /></div>
+      </div>
+    );
+
+  const temConta = (p.tot ?? 0) > 1;
+  const intencao = p.dez ? int[p.dez - 1] : "";
+  const texto = p.x === "lad"
+    ? (p.lista ?? []).map((x) => `${x} — <b>rogai por nós.</b>`).join("<br>")
+    : cfg.ler && O[p.x] ? O[p.x] : "";
+
+  return (
+    <div className="tela">
+      <header>
+        <button className="ico" onClick={() => { cancelar(); r.push("/"); }} aria-label="voltar">‹</button>
+        <div className="mid">
+          <div className="conjunto">{nomeDevocao(dev, conj, novenaSlug)}</div>
+          <div className="dezena">
+            {p.dez ? `Dezena ${p.dez} de 5` : dev === "novena" ? `Dia ${diaNov.current} de 9` : ""}
+            {sala ? ` · sala ${sala}` : ""}
+          </div>
+        </div>
+        <button className="ico" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
+      </header>
+
+      <main className="palco" onClick={clique}>
+        <div className="titulo">{p.t}</div>
+        {p.s && <div className="sub">{p.s}</div>}
+        {p.med && !cfg.ler && <div className="medit">{p.med}</div>}
+        {intencao && <div className="intencao">por {intencao}</div>}
+        {temConta && <div className="conta">{p.n}</div>}
+        {temConta && (
+          <div className="contas">
+            {Array.from({ length: p.tot ?? 0 }, (_, k) => {
+              const n = k + 1;
+              return <div key={k} className={`b${n < (p.n ?? 0) ? " on" : n === p.n ? " now" : ""}`} />;
+            })}
+          </div>
+        )}
+        {texto && <div className="texto" dangerouslySetInnerHTML={{ __html: texto }} />}
+        <div className="toque">
+          {p.x === "fim" ? "" : cfg.audio ? (pausado ? "toque para retomar" : "tocando — toque para pausar") : "toque para continuar"}
+        </div>
+        {cfg.contas && p.x !== "fim" && <div className="zona">zona de toque</div>}
+      </main>
+
+      <div className="prog"><i style={{ width: `${(i / (passos.length - 1)) * 100}%` }} /></div>
+
+      <footer>
+        <button className="bt" onClick={() => { cancelar(); setI((v) => Math.max(0, v - 1)); }}>← Voltar</button>
+        <button className={`bt${cfg.ler ? " ativo" : ""}`} onClick={() => salvar({ ler: !cfg.ler })}>Ler</button>
+        <button className="bt" onClick={() => { cancelar(); avancar(); }}>Pular →</button>
+      </footer>
+
+      <Sheet aberto={shCfg} fechar={() => setShCfg(false)} titulo="Ajustes">
+        <div className="row">
+          <div>Áudio guiado<small>a voz reza junto com você</small></div>
+          <Switch on={cfg.audio} onToggle={() => salvar({ audio: !cfg.audio })} />
+        </div>
+        <div className="row">
+          <div>Modo dueto<small>a voz reza a 1ª parte e silencia na sua</small></div>
+          <Switch on={cfg.dueto} onToggle={() => salvar({ dueto: !cfg.dueto })} />
+        </div>
+        <div className="row">
+          <div>Velocidade</div>
+          <div className="vel">
+            {[["0.78", "Lenta"], ["0.92", "Normal"], ["1.1", "Rápida"]].map(([v, l]) => (
+              <button key={v} className={cfg.vel === parseFloat(v) ? "on" : ""}
+                onClick={() => salvar({ vel: parseFloat(v) })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <div>Modo família<small>letra grande</small></div>
+          <Switch on={cfg.familia} onToggle={() => { salvar({ familia: !cfg.familia }); document.body.classList.toggle("familia", !cfg.familia); }} />
+        </div>
+        <div className="row">
+          <div>Modo contas<small>zona fixa de toque</small></div>
+          <Switch on={cfg.contas} onToggle={() => salvar({ contas: !cfg.contas })} />
+        </div>
+        {dev === "terco" && (
+          <>
+            <h3 style={{ marginTop: 14 }}>Mistérios</h3>
+            {(Object.keys(M) as Conjunto[]).map((k) => (
+              <button key={k} className={`opt${k === conj ? " sel" : ""}`}
+                onClick={() => { cancelar(); setConj(k); setI(0); setShCfg(false); }}>
+                <span>{M[k].nome}</span><small>{M[k].dias}</small>
+              </button>
+            ))}
+          </>
+        )}
+      </Sheet>
+    </div>
+  );
+}

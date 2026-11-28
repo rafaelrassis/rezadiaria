@@ -1,0 +1,186 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { M, NOVENAS, conjuntoDeHoje, Conjunto } from "@/lib/oracoes";
+import { getCfg, setCfg, getHist, streak, getIntencoes, setIntencoes, getPos, getNovena, diaStr, Cfg } from "@/lib/store";
+import { nomeDevocao } from "@/lib/passos";
+import Sheet from "@/components/Sheet";
+import Switch from "@/components/Switch";
+import Liturgia from "@/components/Liturgia";
+import Notificacao from "@/components/Notificacao";
+
+const DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+
+export default function Menu() {
+  const r = useRouter();
+  const [pronto, setPronto] = useState(false);
+  const [conj, setConj] = useState<Conjunto>("gloriosos");
+  const [hist, setHist] = useState<string[]>([]);
+  const [int, setInt] = useState<string[]>(["", "", "", "", ""]);
+  const [cfg, setC] = useState<Cfg>(getCfg());
+  const [shMist, setShMist] = useState(false);
+  const [shNov, setShNov] = useState(false);
+  const [shCfg, setShCfg] = useState(false);
+  const pos = pronto ? getPos() : null;
+
+  useEffect(() => {
+    const p = getPos();
+    setConj((p?.conj as Conjunto) ?? conjuntoDeHoje());
+    setHist(getHist());
+    setInt(getIntencoes());
+    setC(getCfg());
+    setPronto(true);
+  }, []);
+
+  useEffect(() => { document.body.classList.toggle("familia", cfg.familia); }, [cfg.familia]);
+
+  const salvar = (p: Partial<Cfg>) => { const n = { ...cfg, ...p }; setC(n); setCfg(n); };
+  const n = streak(hist), set = new Set(hist);
+  const hoje = new Date();
+
+  if (!pronto)
+    return (
+      <div className="tela scroll">
+        <div className="marca">Ter<em>ço</em></div>
+        <div className="hoje">&nbsp;</div>
+      </div>
+    );
+
+  return (
+    <div className="tela scroll">
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+        <div>
+          <div className="marca">Ter<em>ço</em></div>
+          <div className="hoje">Hoje é {DIAS[hoje.getDay()]} — {M[conjuntoDeHoje()].nome}</div>
+        </div>
+        <button className="ico" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
+      </div>
+
+      <div className="streak">
+        <div className="n">{n}</div>
+        <div style={{ flex: 1 }}>
+          <div className="l">
+            {n === 1 ? "dia seguido" : "dias seguidos"}
+            <br />
+            <span>{hist.length} terço{hist.length === 1 ? "" : "s"} no total</span>
+          </div>
+          <div className="cal">
+            {Array.from({ length: 36 }, (_, k) => {
+              const d = new Date(); d.setDate(d.getDate() - (35 - k));
+              return <i key={k} className={set.has(diaStr(d)) ? "on" : ""} />;
+            })}
+          </div>
+        </div>
+      </div>
+
+      {pos && pos.i > 0 && (
+        <button className="card dest" onClick={() => r.push(`/rezar/${pos.dev}?retomar=1`)}>
+          <div>
+            <div className="t">Continuar de onde parou</div>
+            <div className="d">{nomeDevocao(pos.dev as never, pos.conj as Conjunto, pos.novena)}</div>
+          </div>
+          <div className="seta">↻</div>
+        </button>
+      )}
+
+      <div className="card dest" onClick={() => r.push("/rezar/terco")}>
+        <div>
+          <div className="t">Santo Terço</div>
+          <div className="d">{M[conj].nome}</div>
+        </div>
+        <button className="seta" style={{ background: "none", border: "none" }}
+          onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
+      </div>
+
+      <button className="card" onClick={() => r.push("/rezar/misericordia")}>
+        <div><div className="t">Terço da Misericórdia</div><div className="d">Coroinha da Divina Misericórdia</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/ladainha")}>
+        <div><div className="t">Ladainha de Nossa Senhora</div><div className="d">Lauretana — 54 invocações</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/angelus")}>
+        <div><div className="t">Angelus</div><div className="d">Oração das 6h, 12h e 18h</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => setShNov(true)}>
+        <div><div className="t">Novenas</div><div className="d">{NOVENAS.length} novenas de 9 dias</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/grupo")}>
+        <div><div className="t">Rezar em grupo</div><div className="d">Crie uma sala e reze junto por um código</div></div>
+        <div className="seta">›</div>
+      </button>
+
+      <Liturgia />
+
+      <div className="sect">Intenções por dezena</div>
+      {[0, 1, 2, 3, 4].map((k) => (
+        <div className="int" key={k}>
+          <label>{k + 1}ª dezena</label>
+          <input
+            value={int[k] ?? ""}
+            placeholder="por quem você reza..."
+            onChange={(e) => { const v = [...int]; v[k] = e.target.value; setInt(v); setIntencoes(v); }}
+          />
+        </div>
+      ))}
+
+      <Sheet aberto={shMist} fechar={() => setShMist(false)} titulo="Escolher mistérios">
+        {(Object.keys(M) as Conjunto[]).map((k) => (
+          <button key={k} className={`opt${k === conj ? " sel" : ""}`}
+            onClick={() => { setConj(k); setShMist(false); }}>
+            <span>{M[k].nome}</span><small>{M[k].dias}</small>
+          </button>
+        ))}
+        <div className="nota">Por padrão o app já abre o conjunto do dia.</div>
+      </Sheet>
+
+      <Sheet aberto={shNov} fechar={() => setShNov(false)} titulo="Novenas">
+        {NOVENAS.map((nv) => {
+          const e = getNovena(nv.slug);
+          return (
+            <button key={nv.slug} className="opt" onClick={() => r.push(`/rezar/novena?n=${nv.slug}`)}>
+              <span>{nv.nome}</span><small>dia {e.dia} de 9</small>
+            </button>
+          );
+        })}
+      </Sheet>
+
+      <Sheet aberto={shCfg} fechar={() => setShCfg(false)} titulo="Ajustes">
+        <div className="row">
+          <div>Áudio guiado<small>a voz reza junto com você</small></div>
+          <Switch on={cfg.audio} onToggle={() => salvar({ audio: !cfg.audio })} />
+        </div>
+        <div className="row">
+          <div>Modo dueto<small>a voz reza a 1ª parte e silencia na sua</small></div>
+          <Switch on={cfg.dueto} onToggle={() => salvar({ dueto: !cfg.dueto })} />
+        </div>
+        <div className="row">
+          <div>Velocidade</div>
+          <div className="vel">
+            {[["0.78", "Lenta"], ["0.92", "Normal"], ["1.1", "Rápida"]].map(([v, l]) => (
+              <button key={v} className={cfg.vel === parseFloat(v) ? "on" : ""}
+                onClick={() => salvar({ vel: parseFloat(v) })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <div>Modo família<small>letra grande, para rezar em voz alta ou na TV</small></div>
+          <Switch on={cfg.familia} onToggle={() => salvar({ familia: !cfg.familia })} />
+        </div>
+        <div className="row">
+          <div>Modo contas<small>zona fixa na tela para rezar de olhos fechados</small></div>
+          <Switch on={cfg.contas} onToggle={() => salvar({ contas: !cfg.contas })} />
+        </div>
+        <div className="row">
+          <div>Mostrar o texto das orações</div>
+          <Switch on={cfg.ler} onToggle={() => salvar({ ler: !cfg.ler })} />
+        </div>
+        <Notificacao cfg={cfg} salvar={salvar} />
+        <div className="nota">A tela fica acesa enquanto você reza. O áudio usa a voz do próprio aparelho.</div>
+      </Sheet>
+    </div>
+  );
+}
