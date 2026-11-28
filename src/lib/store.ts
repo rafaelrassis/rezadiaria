@@ -17,12 +17,12 @@ export const diaStr = (d = new Date()) => {
 export type Cfg = {
   ler: boolean; audio: boolean; dueto: boolean; vel: number;
   familia: boolean; contas: boolean; hora: string; notif: boolean;
-  voz: string; corrente: boolean; rosario: boolean;
+  voz: string; corrente: boolean; rosario: boolean; arrastar: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
-  voz: "sistema", corrente: true, rosario: true,
+  voz: "sistema", corrente: true, rosario: true, arrastar: true,
 };
 
 export const getCfg = (): Cfg => ({ ...cfgPadrao, ...j<Partial<Cfg>>("terco_cfg", {}) });

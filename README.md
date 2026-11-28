@@ -13,6 +13,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rosário** — 15 mistérios de uma vez (150 Ave-Marias) | não |
 | **Rosário completo** — 20 mistérios, com os luminosos (200 Ave-Marias) | não |
 | **Rosário desenhado** na tela, com a conta da vez acesa | não |
+| **Rezar arrastando o dedo** pelas contas, como num rosário de verdade | não |
 | Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
 | 3 novenas de 9 dias, com o dia avançando sozinho | não |
 | Contador de 1 a 10 com as contas visuais + vibração | não |

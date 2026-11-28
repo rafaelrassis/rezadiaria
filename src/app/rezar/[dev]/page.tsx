@@ -9,7 +9,7 @@ import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
-import Rosario from "@/components/Rosario";
+import Rosario, { posicaoNoRosario } from "@/components/Rosario";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
 
@@ -132,6 +132,19 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     });
   }, []);
 
+  /** arrastar o dedo até uma conta adiante avança o quanto for preciso */
+  const irParaConta = useCallback((alvo: number) => {
+    setI((v) => {
+      let j = v;
+      // no máximo uma dezena de passos por gesto, para não disparar longe
+      for (let k = 0; k < 14 && j < passosRef.current.length - 1; k++) {
+        if (posicaoNoRosario(passosRef.current[j]) >= alvo) break;
+        j++;
+      }
+      return j;
+    });
+  }, []);
+
   const clique = () => {
     if (cfg.audio) { setPausado((v) => !v); return; }
     avancar();
@@ -200,7 +213,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {temConta && <div className="conta">{p.n}</div>}
         {cfg.rosario && COM_ROSARIO.has(dev) ? (
           <div style={{ marginTop: 14 }}>
-            <Rosario passo={p} compacto={temConta} />
+            <Rosario passo={p} compacto={temConta} onConta={cfg.arrastar ? irParaConta : undefined} />
           </div>
         ) : (
           temConta && (
@@ -214,7 +227,13 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         )}
         {texto && <div className="texto" dangerouslySetInnerHTML={{ __html: texto }} />}
         <div className="toque">
-          {p.x === "fim" ? "" : cfg.audio ? (pausado ? "toque para retomar" : "tocando — toque para pausar") : "toque para continuar"}
+          {p.x === "fim"
+            ? ""
+            : cfg.audio
+            ? pausado ? "toque para retomar" : "tocando — toque para pausar"
+            : cfg.rosario && cfg.arrastar && COM_ROSARIO.has(dev)
+            ? "arraste pelas contas ou toque na tela"
+            : "toque para continuar"}
         </div>
         {cfg.contas && p.x !== "fim" && <div className="zona">zona de toque</div>}
       </main>
@@ -252,6 +271,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         <div className="row">
           <div>Mostrar o rosário<small>desenho das contas em vez das bolinhas</small></div>
           <Switch on={cfg.rosario} onToggle={() => salvar({ rosario: !cfg.rosario })} />
+        </div>
+        <div className="row">
+          <div>Rezar arrastando<small>passe o dedo pelas contas, como num rosário</small></div>
+          <Switch on={cfg.arrastar} onToggle={() => salvar({ arrastar: !cfg.arrastar })} />
         </div>
         <div className="row">
           <div>Modo contas<small>zona fixa de toque</small></div>

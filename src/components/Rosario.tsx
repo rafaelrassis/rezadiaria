@@ -1,21 +1,23 @@
 "use client";
+import { useCallback, useMemo, useRef } from "react";
 import { Passo } from "@/lib/passos";
 
 /**
  * Rosário desenhado: a coroa de 5 dezenas (50 contas pequenas + 5 grandes)
- * e o pendente (cruz, 1 grande, 3 pequenas, 1 grande). A conta da vez acende.
+ * e o pendente (cruz, Creio, três Ave-Marias, Glória). A conta da vez acende.
  *
- * Posições do pendente: 0 cruz · 1 Creio · 2-4 as três Ave-Marias · 5 Glória
- * Coroa: 6 em diante, em grupos de 11 (1 Pai-Nosso + 10 Ave-Marias).
+ * Posições: 0 cruz · 1 Creio/Pai-Nosso inicial · 2-4 as três Ave-Marias ·
+ * 5 Glória · 6 em diante a coroa, em grupos de 11 (1 Pai-Nosso + 10 Ave-Marias).
+ *
+ * Dá para rezar arrastando o dedo pelas contas, como num rosário de verdade.
  */
 export function posicaoNoRosario(p: Passo | undefined): number {
   if (!p) return -1;
   if (p.x === "sinal") return 0;
   if (p.x === "credo") return 1;
-  // orações iniciais: as três Ave-Marias e o Glória do pendente
   if (p.x === "ave" && !p.dez && p.tot === 3) return 1 + (p.n ?? 1);
   if (p.x === "gloria" && !p.dez) return 5;
-  if (p.x === "pai" && !p.dez) return 1; // Pai-Nosso inicial fica na conta do Creio
+  if (p.x === "pai" && !p.dez) return 1;
 
   const dez = p.dez ?? 0;
   if (!dez) return -1;
@@ -26,62 +28,126 @@ export function posicaoNoRosario(p: Passo | undefined): number {
   return -1;
 }
 
-const R = 86;          // raio da coroa
-const CX = 100, CY = 108;
+const R = 86, CX = 100, CY = 108;
+const PY = CY + R;
+const RAIO_TOQUE = 19; // tolerância do dedo, em unidades do viewBox
 
-/** Pontos das 55 contas da coroa, começando no alto e girando no sentido horário. */
-function pontosCoroa() {
-  const pts: { x: number; y: number; grande: boolean; i: number }[] = [];
-  const total = 55;
-  for (let k = 0; k < total; k++) {
-    // a cada 11 contas, a primeira é o Pai-Nosso (grande)
-    const grande = k % 11 === 0;
-    const a = (k / total) * Math.PI * 2 - Math.PI / 2;
-    pts.push({ x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), grande, i: 6 + k });
+type Conta = { i: number; x: number; y: number; grande: boolean };
+
+function montarContas(): Conta[] {
+  const cs: Conta[] = [];
+  // pendente, da cruz para cima
+  cs.push({ i: 0, x: CX, y: PY + 100, grande: false });          // cruz
+  cs.push({ i: 1, x: CX, y: PY + 80, grande: true });            // Creio
+  cs.push({ i: 2, x: CX, y: PY + 62, grande: false });
+  cs.push({ i: 3, x: CX, y: PY + 48, grande: false });
+  cs.push({ i: 4, x: CX, y: PY + 34, grande: false });
+  cs.push({ i: 5, x: CX, y: PY + 18, grande: false });            // Glória
+  // coroa: 55 contas, Pai-Nosso a cada 11
+  for (let k = 0; k < 55; k++) {
+    const a = (k / 55) * Math.PI * 2 - Math.PI / 2;
+    cs.push({ i: 6 + k, x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), grande: k % 11 === 0 });
   }
-  return pts;
+  return cs;
 }
 
-export default function Rosario({ passo, compacto = false }: { passo?: Passo; compacto?: boolean }) {
+export default function Rosario({
+  passo, compacto = false, onConta,
+}: {
+  passo?: Passo;
+  compacto?: boolean;
+  /** chamado quando o dedo chega numa conta à frente da atual */
+  onConta?: (n: number) => void;
+}) {
   const pos = posicaoNoRosario(passo);
-  const coroa = pontosCoroa();
-  const ouro = "#d9b26a", apagado = "#2a3444";
-  const cor = (i: number) => (i === pos ? ouro : i < pos ? "#7a6336" : apagado);
-  const brilho = (i: number) => (i === pos ? `drop-shadow(0 0 5px ${ouro})` : "none");
+  const contas = useMemo(montarContas, []);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const ultima = useRef(-1);
+  const arrastando = useRef(false);
 
-  // pendente: desce do ponto de baixo da coroa
-  const py = CY + R;
-  const pend = [
-    { i: 5, y: py + 18, grande: false },
-    { i: 4, y: py + 34, grande: false },
-    { i: 3, y: py + 48, grande: false },
-    { i: 2, y: py + 62, grande: false },
-    { i: 1, y: py + 80, grande: true },
-  ];
+  const contaSob = useCallback(
+    (cx: number, cy: number): number => {
+      const el = svgRef.current;
+      if (!el) return -1;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return -1;
+      // converte a tela para o viewBox (200 x 290)
+      const x = ((cx - r.left) / r.width) * 200;
+      const y = ((cy - r.top) / r.height) * 290;
+      let achada = -1, menor = RAIO_TOQUE;
+      for (const c of contas) {
+        const d = Math.hypot(c.x - x, c.y - y);
+        if (d < menor) { menor = d; achada = c.i; }
+      }
+      return achada;
+    },
+    [contas]
+  );
+
+  const mover = useCallback(
+    (cx: number, cy: number) => {
+      if (!onConta) return;
+      const n = contaSob(cx, cy);
+      // só avança, e nunca duas vezes na mesma conta
+      if (n < 0 || n === ultima.current || n <= pos) return;
+      ultima.current = n;
+      if (navigator.vibrate) navigator.vibrate(10);
+      onConta(n);
+    },
+    [contaSob, onConta, pos]
+  );
+
+  const interativo = !!onConta;
 
   return (
-    <svg viewBox="0 0 200 290" width={compacto ? 132 : 188} role="img"
-      aria-label="Rosário com a conta atual destacada" style={{ display: "block", margin: "0 auto" }}>
-      {/* fio da coroa */}
+    <svg
+      ref={svgRef}
+      viewBox="0 0 200 290"
+      width={compacto ? 132 : 188}
+      role="img"
+      aria-label="Rosário. Arraste o dedo pelas contas para rezar."
+      style={{ display: "block", margin: "0 auto", touchAction: interativo ? "none" : undefined }}
+      onPointerDown={(e) => {
+        if (!interativo) return;
+        arrastando.current = true;
+        ultima.current = -1;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        mover(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => { if (arrastando.current) mover(e.clientX, e.clientY); }}
+      onPointerUp={() => { arrastando.current = false; ultima.current = -1; }}
+      onPointerCancel={() => { arrastando.current = false; ultima.current = -1; }}
+      onClick={(e) => e.stopPropagation()}
+    >
       <circle cx={CX} cy={CY} r={R} fill="none" stroke="#1e2733" strokeWidth="1.5" />
-      {/* fio do pendente */}
-      <line x1={CX} y1={py} x2={CX} y2={py + 88} stroke="#1e2733" strokeWidth="1.5" />
+      <line x1={CX} y1={PY} x2={CX} y2={PY + 88} stroke="#1e2733" strokeWidth="1.5" />
 
-      {coroa.map((c) => (
-        <circle key={c.i} cx={c.x} cy={c.y} r={c.grande ? 4.6 : 3.1}
-          fill={cor(c.i)} style={{ filter: brilho(c.i), transition: "fill .2s" }} />
-      ))}
-
-      {pend.map((c) => (
-        <circle key={c.i} cx={CX} cy={c.y} r={c.grande ? 4.6 : 3.1}
-          fill={cor(c.i)} style={{ filter: brilho(c.i), transition: "fill .2s" }} />
-      ))}
+      {contas.filter((c) => c.i > 0).map((c) => {
+        const atual = c.i === pos;
+        return (
+          <circle
+            key={c.i}
+            cx={c.x}
+            cy={c.y}
+            r={c.grande ? 4.6 : 3.1}
+            fill={atual ? "#d9b26a" : c.i < pos ? "#7a6336" : "#2a3444"}
+            style={{ filter: atual ? "drop-shadow(0 0 5px #d9b26a)" : "none", transition: "fill .2s" }}
+          />
+        );
+      })}
 
       {/* cruz */}
-      <g style={{ filter: brilho(0), transition: "fill .2s" }}>
-        <rect x={CX - 1.8} y={py + 90} width="3.6" height="22" rx="1.4" fill={cor(0)} />
-        <rect x={CX - 8} y={py + 96} width="16" height="3.6" rx="1.4" fill={cor(0)} />
+      <g style={{ filter: pos === 0 ? "drop-shadow(0 0 5px #d9b26a)" : "none" }}>
+        <rect x={CX - 1.8} y={PY + 90} width="3.6" height="22" rx="1.4"
+          fill={pos === 0 ? "#d9b26a" : pos > 0 ? "#7a6336" : "#2a3444"} />
+        <rect x={CX - 8} y={PY + 96} width="16" height="3.6" rx="1.4"
+          fill={pos === 0 ? "#d9b26a" : pos > 0 ? "#7a6336" : "#2a3444"} />
       </g>
+
+      {/* alvo maior do dedo, invisível, para o arraste pegar bem */}
+      {interativo && contas.map((c) => (
+        <circle key={`h${c.i}`} cx={c.x} cy={c.y} r={9} fill="transparent" />
+      ))}
     </svg>
   );
 }
