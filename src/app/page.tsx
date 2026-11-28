@@ -10,6 +10,7 @@ import Liturgia from "@/components/Liturgia";
 import Notificacao from "@/components/Notificacao";
 import Sazonais from "@/components/Sazonais";
 import Retrospecto from "@/components/Retrospecto";
+import Instalar from "@/components/Instalar";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
 
@@ -113,6 +114,8 @@ export default function Menu() {
         <button className="seta" style={{ background: "none", border: "none" }}
           onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
       </div>
+
+      <Instalar />
 
       <Retrospecto />
 

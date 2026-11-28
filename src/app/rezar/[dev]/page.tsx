@@ -10,7 +10,7 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
 import Rosario, { posicaoNoRosario } from "@/components/Rosario";
-import { LEGENDA_TATO, marcaDoPasso, vibrar } from "@/lib/tato";
+import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
 
@@ -105,8 +105,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     if (!p || iAnterior.current === i) return;
     const primeiro = iAnterior.current === -1;
     iAnterior.current = i;
-    if (!primeiro) vibrar(marcaDoPasso(p), cfg.tato);
-  }, [i, p, cfg.tato]);
+    if (!primeiro) sinalizar(marcaDoPasso(p), { tato: cfg.tato, clique: cfg.clique });
+  }, [i, p, cfg.tato, cfg.clique]);
 
   // persistência + conclusão + ping da sala
   useEffect(() => {
@@ -151,6 +151,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   }, []);
 
   const clique = () => {
+    destravarSom();
     if (cfg.audio) { setPausado((v) => !v); return; }
     avancar();
   };
@@ -218,7 +219,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {temConta && <div className="conta">{p.n}</div>}
         {cfg.rosario && COM_ROSARIO.has(dev) ? (
           <div style={{ marginTop: 14 }}>
-            <Rosario passo={p} compacto={temConta} onConta={cfg.arrastar ? irParaConta : undefined} />
+            <Rosario passo={p} compacto={temConta} onConta={cfg.arrastar ? (n) => { destravarSom(); irParaConta(n); } : undefined} />
           </div>
         ) : (
           temConta && (
@@ -284,6 +285,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         <div className="row">
           <div>Vibração tátil<small>{LEGENDA_TATO}</small></div>
           <Switch on={cfg.tato} onToggle={() => salvar({ tato: !cfg.tato })} />
+        </div>
+        <div className="row">
+          <div>Clique sonoro<small>{LEGENDA_CLIQUE}</small></div>
+          <Switch on={cfg.clique} onToggle={() => { destravarSom(); salvar({ clique: !cfg.clique }); }} />
         </div>
         <div className="row">
           <div>Modo contas<small>zona fixa de toque</small></div>

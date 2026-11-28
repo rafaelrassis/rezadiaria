@@ -15,6 +15,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rosário desenhado** na tela, com a conta da vez acesa | não |
 | **Rezar arrastando o dedo** pelas contas, como num rosário de verdade | não |
 | **Vibração tátil** diferente por tipo de conta — dá para rezar sem olhar | não |
+| **Clique sonoro** com o mesmo ritmo, para iPhone (que não vibra) | não |
+| **Convite de instalação** na tela de início, com passo a passo no iOS | não |
 | Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
 | 3 novenas de 9 dias, com o dia avançando sozinho | não |
 | Contador de 1 a 10 com as contas visuais + vibração | não |
@@ -110,6 +112,11 @@ Com "Rezar arrastando" e "Vibração tátil" ligados, o aparelho guia a reza pel
 
 Nenhum passo avança em silêncio — `marcaDoPasso` devolve 2 toques para qualquer
 tipo que não conheça, então uma devoção nova nunca fica muda por esquecimento.
+
+O iPhone ignora `navigator.vibrate`, então o mesmo ritmo sai em cliques curtos
+pelo Web Audio (um "toc" de conta de madeira). O app liga isso sozinho em
+aparelho que não vibra; dá para alternar em Ajustes. O iOS só libera áudio
+dentro de um gesto, então `destravarSom()` é chamado no primeiro toque.
 
 ## Decisões e limitações conhecidas
 

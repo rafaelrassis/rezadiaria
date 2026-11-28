@@ -17,15 +17,22 @@ export const diaStr = (d = new Date()) => {
 export type Cfg = {
   ler: boolean; audio: boolean; dueto: boolean; vel: number;
   familia: boolean; contas: boolean; hora: string; notif: boolean;
-  voz: string; corrente: boolean; rosario: boolean; arrastar: boolean; tato: boolean;
+  voz: string; corrente: boolean; rosario: boolean; arrastar: boolean; tato: boolean; clique: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
-  voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true,
+  voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true, clique: false,
 };
 
-export const getCfg = (): Cfg => ({ ...cfgPadrao, ...j<Partial<Cfg>>("terco_cfg", {}) });
+export const getCfg = (): Cfg => {
+  const salvo = j<Partial<Cfg>>("terco_cfg", {});
+  const c = { ...cfgPadrao, ...salvo };
+  // num aparelho que não vibra (iPhone), o clique sonoro entra no lugar
+  if (salvo.clique === undefined && typeof navigator !== "undefined" && typeof navigator.vibrate !== "function")
+    c.clique = true;
+  return c;
+};
 export const setCfg = (c: Cfg) => s("terco_cfg", c);
 
 export const getHist = (): string[] => j<string[]>("terco_hist", []);
