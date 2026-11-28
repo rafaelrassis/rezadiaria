@@ -91,7 +91,6 @@ export default function Rosario({
       // só avança, e nunca duas vezes na mesma conta
       if (n < 0 || n === ultima.current || n <= pos) return;
       ultima.current = n;
-      if (navigator.vibrate) navigator.vibrate(10);
       onConta(n);
     },
     [contaSob, onConta, pos]

@@ -14,6 +14,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rosário completo** — 20 mistérios, com os luminosos (200 Ave-Marias) | não |
 | **Rosário desenhado** na tela, com a conta da vez acesa | não |
 | **Rezar arrastando o dedo** pelas contas, como num rosário de verdade | não |
+| **Vibração tátil** diferente por tipo de conta — dá para rezar sem olhar | não |
 | Terço da Misericórdia, Ladainha Lauretana (54 invocações), Angelus | não |
 | 3 novenas de 9 dias, com o dia avançando sozinho | não |
 | Contador de 1 a 10 com as contas visuais + vibração | não |
@@ -83,6 +84,7 @@ src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
 src/lib/exame.ts      exame de consciência e orações da noite
 src/lib/card.ts       cards em PNG (streak e retrospecto do Advento)
 src/components/Rosario.tsx  rosário em SVG: 55 contas na coroa + pendente
+src/lib/tato.ts       padrões de vibração por tipo de conta
 src/lib/audio.ts      vozes gravadas com fallback para o TTS
 src/lib/passos.ts     monta a sequência de cada devoção + partição do dueto
 src/lib/store.ts      localStorage (streak, intenções, config, posição)
@@ -93,6 +95,21 @@ src/app/grupo/        salas
 src/app/api/          liturgia, push, cron, grupo
 public/sw.js          service worker (offline + push)
 ```
+
+## Rezar sem olhar
+
+Com "Rezar arrastando" e "Vibração tátil" ligados, o aparelho guia a reza pelo tato:
+
+| Conta | Vibração |
+|---|---|
+| Ave-Maria | 1 toque curto |
+| Pai-Nosso e demais orações | 2 toques |
+| Glória / fim da dezena | 3 toques |
+| Anúncio do mistério | 1 toque longo |
+| Fim da reza | 2 curtos e 1 longo |
+
+Nenhum passo avança em silêncio — `marcaDoPasso` devolve 2 toques para qualquer
+tipo que não conheça, então uma devoção nova nunca fica muda por esquecimento.
 
 ## Decisões e limitações conhecidas
 

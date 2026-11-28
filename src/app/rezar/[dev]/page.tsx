@@ -10,6 +10,7 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
 import Rosario, { posicaoNoRosario } from "@/components/Rosario";
+import { LEGENDA_TATO, marcaDoPasso, vibrar } from "@/lib/tato";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
 
@@ -98,6 +99,14 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   useEffect(() => () => { cancelar(); }, [cancelar]);
 
   const p = passos[i];
+  const iAnterior = useRef(-1);
+
+  useEffect(() => {
+    if (!p || iAnterior.current === i) return;
+    const primeiro = iAnterior.current === -1;
+    iAnterior.current = i;
+    if (!primeiro) vibrar(marcaDoPasso(p), cfg.tato);
+  }, [i, p, cfg.tato]);
 
   // persistência + conclusão + ping da sala
   useEffect(() => {
@@ -125,11 +134,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   }, [cfg.corrente, dev, p]);
 
   const avancar = useCallback(() => {
-    setI((v) => {
-      if (v >= passosRef.current.length - 1) return v;
-      if (navigator.vibrate) navigator.vibrate(12);
-      return v + 1;
-    });
+    setI((v) => (v >= passosRef.current.length - 1 ? v : v + 1));
   }, []);
 
   /** arrastar o dedo até uma conta adiante avança o quanto for preciso */
@@ -275,6 +280,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         <div className="row">
           <div>Rezar arrastando<small>passe o dedo pelas contas, como num rosário</small></div>
           <Switch on={cfg.arrastar} onToggle={() => salvar({ arrastar: !cfg.arrastar })} />
+        </div>
+        <div className="row">
+          <div>Vibração tátil<small>{LEGENDA_TATO}</small></div>
+          <Switch on={cfg.tato} onToggle={() => salvar({ tato: !cfg.tato })} />
         </div>
         <div className="row">
           <div>Modo contas<small>zona fixa de toque</small></div>
