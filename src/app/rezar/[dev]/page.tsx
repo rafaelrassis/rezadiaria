@@ -11,6 +11,7 @@ import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
 import Rosario, { posicaoNoRosario } from "@/components/Rosario";
 import Tema from "@/components/Tema";
+import Tour, { PassoTour, jaViu } from "@/components/Tour";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
 import { pingGrupo } from "@/lib/grupoClient";
@@ -19,6 +20,14 @@ const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
   "advento", "novena-natal", "viasacra", "maria", "finados", "noite", "crianca",
   "rosario", "rosario-completo",
+];
+
+const PASSOS_REZO: PassoTour[] = [
+  { alvo: "palco", titulo: "Toque para avançar", texto: "Cada toque na tela passa para a próxima oração. O número grande mostra em qual Ave-Maria você está." },
+  { alvo: "rosario", titulo: "Ou arraste pelas contas", texto: "Passe o dedo de conta em conta, como num rosário de verdade. A conta da vez fica acesa, e cada tipo vibra diferente — dá para rezar sem olhar." },
+  { alvo: "ler", titulo: "O texto da oração", texto: "Não lembra as palavras? Ligue o Ler e o texto completo aparece na tela." },
+  { alvo: "prog", titulo: "Onde você está", texto: "A barra mostra o quanto falta. Se sair no meio, o app volta exatamente daqui." },
+  { alvo: "cfg-rezo", titulo: "Áudio guiado", texto: "Aqui você liga a voz que reza com você: ela diz a primeira parte e silencia na sua. Também ajusta letra grande, tema e vibração." },
 ];
 
 /** devoções que seguem a estrutura de contas do rosário */
@@ -40,6 +49,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const [i, setI] = useState(0);
   const [pausado, setPausado] = useState(true);
   const [shCfg, setShCfg] = useState(false);
+  const [tour, setTour] = useState(false);
   const [int, setInt] = useState<string[]>([]);
   const diaNov = useRef(1);
   const diaSaz = useRef(1);
@@ -62,6 +72,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     setC(getCfg());
     setInt(getIntencoes());
     setPronto(true);
+    if (!jaViu("rezo")) setTour(true);
   }, [novenaSlug]);
 
   const passos = useMemo<Passo[]>(
@@ -205,10 +216,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
             {sala ? ` · sala ${sala}` : ""}
           </div>
         </div>
-        <button className="ico" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
+        <button className="ico" data-tour="cfg-rezo" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
       </header>
 
-      <main className="palco" onClick={clique}>
+      <main className="palco" data-tour="palco" onClick={clique}>
         <div className="titulo">{p.t}</div>
         {p.s && <div className="sub">{p.s}</div>}
         {p.med && (!cfg.ler || ["temaDia", "proposito", "estacao", "novenaDia"].includes(p.x)) && (
@@ -238,7 +249,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         )}
         {temConta && <div className="conta">{p.n}</div>}
         {cfg.rosario && COM_ROSARIO.has(dev) ? (
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 14 }} data-tour="rosario">
             <Rosario passo={p} compacto={temConta} onConta={cfg.arrastar ? (n) => { destravarSom(); irParaConta(n); } : undefined} />
           </div>
         ) : (
@@ -264,13 +275,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {cfg.contas && p.x !== "fim" && <div className="zona">zona de toque</div>}
       </main>
 
-      <div className="prog"><i style={{ width: `${(i / (passos.length - 1)) * 100}%` }} /></div>
+      <div className="prog" data-tour="prog"><i style={{ width: `${(i / (passos.length - 1)) * 100}%` }} /></div>
 
       <footer>
         <button className="bt" onClick={() => { cancelar(); setI((v) => Math.max(0, v - 1)); }}>← Voltar</button>
-        <button className={`bt${cfg.ler ? " ativo" : ""}`} onClick={() => salvar({ ler: !cfg.ler })}>Ler</button>
+        <button className={`bt${cfg.ler ? " ativo" : ""}`} data-tour="ler" onClick={() => salvar({ ler: !cfg.ler })}>Ler</button>
         <button className="bt" onClick={() => { cancelar(); avancar(); }}>Pular →</button>
       </footer>
+
+      <Tour id="rezo" aberto={tour} aoFechar={() => setTour(false)} passos={PASSOS_REZO} />
 
       <Sheet aberto={shCfg} fechar={() => setShCfg(false)} titulo="Ajustes">
         <div className="row">

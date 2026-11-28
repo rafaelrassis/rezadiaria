@@ -193,6 +193,21 @@ em Ajustes → Aplicativo, que ignora o dispensado e mostra "App instalado ✓"
 quando já estiver. A lógica mora em `src/hooks/useInstalar.ts`, usada pelo card
 e por Ajustes.
 
+## Tutorial
+
+Dois tours com destaque (spotlight): um na tela inicial, com 9 passos, e um na
+tela de oração, com 5. Abrem sozinhos na primeira visita de cada tela e ficam
+guardados em `terco_tour_inicio` e `terco_tour_rezo`. Para rever:
+Ajustes → Aplicativo → "Ver o tutorial de novo".
+
+O recorte é um `box-shadow: 0 0 0 9999px` sobre o retângulo do alvo, então não
+há máscara nem canvas; o balão vai abaixo ou acima conforme couber na tela.
+Antes de começar, o tour descarta os passos cujo alvo não existe — os cards
+sazonais, por exemplo, só aparecem no tempo certo, e o passo sobre eles some
+junto, sem buraco na contagem.
+
+Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
+
 ## Decisões e limitações conhecidas
 
 - **Áudio**: por padrão usa a voz do aparelho (`speechSynthesis`). No Android soa bem;

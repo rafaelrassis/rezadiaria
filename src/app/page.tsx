@@ -13,11 +13,24 @@ import Retrospecto from "@/components/Retrospecto";
 import Instalar from "@/components/Instalar";
 import Historico from "@/components/Historico";
 import InstalarAjustes from "@/components/InstalarAjustes";
+import Tour, { PassoTour, esquecerTours, jaViu } from "@/components/Tour";
 import Tema from "@/components/Tema";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
 
 const DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+
+const PASSOS_INICIO: PassoTour[] = [
+  { titulo: "Bem-vindo", texto: "Um passeio rápido de 30 segundos pelo app. Dá para pular a qualquer momento." },
+  { alvo: "terco", titulo: "O terço de hoje", texto: "O conjunto de mistérios já vem escolhido pelo dia da semana. É só tocar e começar." },
+  { alvo: "mist", titulo: "Trocar os mistérios", texto: "Quer rezar outro conjunto? Toque nas setas para escolher entre gozosos, dolorosos, gloriosos e luminosos." },
+  { alvo: "sazonal", titulo: "O tempo litúrgico", texto: "No Advento, na Quaresma, no mês de Maria e em Finados, a devoção do tempo aparece aqui sozinha — e some quando passa." },
+  { alvo: "streak", titulo: "Sua sequência", texto: "Cada reza concluída acende um ponto. O número grande são os dias seguidos; o botão ao lado gera uma imagem para compartilhar." },
+  { alvo: "caminhada", titulo: "Sua caminhada", texto: "Quantas Ave-Marias você já rezou desde sempre, o que mais reza e qual o próximo marco." },
+  { alvo: "noite", titulo: "Antes de dormir", texto: "Um exame de consciência curto, em cinco blocos. Leva cinco minutos." },
+  { alvo: "corrente", titulo: "Corrente de intenções", texto: "Peça oração de forma anônima. Seu pedido aparece para um estranho, e o dele aparece na sua terceira dezena." },
+  { alvo: "ajustes", titulo: "Onde tudo se ajusta", texto: "Áudio guiado, voz, tamanho da letra, tema claro, lembrete diário e instalação do app. Vale abrir." },
+];
 
 export default function Menu() {
   const r = useRouter();
@@ -31,6 +44,7 @@ export default function Menu() {
   const [shCfg, setShCfg] = useState(false);
   const [vozesOk, setVozesOk] = useState<string[]>(["sistema"]);
   const [compart, setCompart] = useState("");
+  const [tour, setTour] = useState(false);
   const pos = pronto ? getPos() : null;
 
   useEffect(() => {
@@ -40,6 +54,7 @@ export default function Menu() {
     setInt(getIntencoes());
     setC(getCfg());
     setPronto(true);
+    if (!jaViu("inicio")) setTour(true);
   }, []);
 
   useEffect(() => {
@@ -71,10 +86,10 @@ export default function Menu() {
           <div className="marca">Reza <em>Diária</em></div>
           <div className="hoje">Hoje é {DIAS[hoje.getDay()]} — {M[conjuntoDeHoje()].nome}</div>
         </div>
-        <button className="ico" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
+        <button className="ico" data-tour="ajustes" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
       </div>
 
-      <div className="streak">
+      <div className="streak" data-tour="streak">
         <div className="n">{n}</div>
         <div style={{ flex: 1 }}>
           <div className="l">
@@ -110,18 +125,18 @@ export default function Menu() {
         </button>
       )}
 
-      <div className="card dest" onClick={() => r.push("/rezar/terco")}>
+      <div className="card dest" data-tour="terco" onClick={() => r.push("/rezar/terco")}>
         <div>
           <div className="t">Santo Terço</div>
           <div className="d">{M[conj].nome}</div>
         </div>
         <button className="seta" style={{ background: "none", border: "none" }}
-          onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
+          data-tour="mist" onClick={(e) => { e.stopPropagation(); setShMist(true); }} aria-label="trocar mistérios">⇄</button>
       </div>
 
       <Retrospecto />
 
-      <Sazonais />
+      <div data-tour="sazonal"><Sazonais /></div>
 
       <button className="card" onClick={() => r.push("/rezar/rosario")}>
         <div><div className="t">Rosário</div><div className="d">Os 15 mistérios de uma vez · 150 Ave-Marias</div></div>
@@ -147,7 +162,7 @@ export default function Menu() {
         <div><div className="t">Novenas</div><div className="d">{NOVENAS.length} novenas de 9 dias</div></div>
         <div className="seta">›</div>
       </button>
-      <button className="card" onClick={() => r.push("/rezar/noite")}>
+      <button className="card" data-tour="noite" onClick={() => r.push("/rezar/noite")}>
         <div><div className="t">Oração da Noite</div><div className="d">Exame do dia em 5 minutos, antes de dormir</div></div>
         <div className="seta">›</div>
       </button>
@@ -159,12 +174,12 @@ export default function Menu() {
         <div><div className="t">Rezar em grupo</div><div className="d">Crie uma sala e reze junto por um código</div></div>
         <div className="seta">›</div>
       </button>
-      <button className="card" onClick={() => r.push("/intencoes")}>
+      <button className="card" data-tour="corrente" onClick={() => r.push("/intencoes")}>
         <div><div className="t">Corrente de intenções</div><div className="d">Peça oração e reze pelo pedido de um estranho</div></div>
         <div className="seta">›</div>
       </button>
 
-      <Historico diasSeguidos={n} />
+      <div data-tour="caminhada"><Historico diasSeguidos={n} /></div>
 
       <Liturgia />
 
@@ -179,6 +194,8 @@ export default function Menu() {
           />
         </div>
       ))}
+
+      <Tour id="inicio" aberto={tour} aoFechar={() => setTour(false)} passos={PASSOS_INICIO} />
 
       <Sheet aberto={shMist} fechar={() => setShMist(false)} titulo="Escolher mistérios">
         {(Object.keys(M) as Conjunto[]).map((k) => (
@@ -233,6 +250,11 @@ export default function Menu() {
         </div>
         <h3 style={{ marginTop: 14 }}>Aplicativo</h3>
         <InstalarAjustes />
+        <div className="row">
+          <div>Ver o tutorial de novo<small>mostra o passo a passo das telas</small></div>
+          <button className="bt ativo" style={{ flex: "none", padding: "9px 14px" }}
+            onClick={() => { esquecerTours(); setShCfg(false); setTour(true); }}>Ver</button>
+        </div>
 
         <h3 style={{ marginTop: 14 }}>Leitura</h3>
         <div className="row">
