@@ -1,7 +1,7 @@
 {
-  "name": "Terço",
-  "short_name": "Terço",
-  "description": "Reze o terço com contador, mistérios, meditações e áudio guiado.",
+  "name": "Reza Diária",
+  "short_name": "Reza Diária",
+  "description": "Terço, Misericórdia, Ladainha, Angelus e novenas — com contador, meditações e áudio guiado.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

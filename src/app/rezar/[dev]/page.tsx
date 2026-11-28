@@ -56,6 +56,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
 
   const { tocar, cancelar } = useReprodutor({
     partesDoPasso: () => partes(passosRef.current[iRef.current]),
+    chaveDoPasso: () => passosRef.current[iRef.current]?.x ?? "",
     fim: () => iRef.current >= passosRef.current.length - 1,
     avancar: () => setI((v) => Math.min(v + 1, passosRef.current.length - 1)),
     dueto: cfg.dueto,

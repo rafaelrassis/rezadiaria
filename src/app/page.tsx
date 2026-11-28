@@ -41,7 +41,7 @@ export default function Menu() {
   if (!pronto)
     return (
       <div className="tela scroll">
-        <div className="marca">Ter<em>ço</em></div>
+        <div className="marca">Reza <em>Diária</em></div>
         <div className="hoje">&nbsp;</div>
       </div>
     );
@@ -50,7 +50,7 @@ export default function Menu() {
     <div className="tela scroll">
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
-          <div className="marca">Ter<em>ço</em></div>
+          <div className="marca">Reza <em>Diária</em></div>
           <div className="hoje">Hoje é {DIAS[hoje.getDay()]} — {M[conjuntoDeHoje()].nome}</div>
         </div>
         <button className="ico" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>

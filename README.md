@@ -1,6 +1,6 @@
-# Terço
+# Reza Diária
 
-App de oração (PWA) para rezar o terço: contador de Ave-Marias, mistérios do dia,
+App de oração (PWA): contador de Ave-Marias, mistérios do dia,
 meditações, áudio guiado em dueto, streak, intenções por dezena e terço em grupo.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Prisma · PostgreSQL · Web Push
@@ -75,9 +75,11 @@ public/sw.js          service worker (offline + push)
 
 ## Decisões e limitações conhecidas
 
-- **Áudio**: usa a voz do próprio aparelho (`speechSynthesis`). No Android soa bem;
-  no iOS a voz pt-BR é mais pobre. Para uma experiência de verdade, o próximo passo é
-  gravar ~2 min de áudio real (as 6 orações) e tocar os arquivos em vez do TTS.
+- **Áudio**: por padrão usa a voz do aparelho (`speechSynthesis`). No Android soa bem;
+  no iOS a voz pt-BR é mais pobre. Para voz real, basta colocar MP3 em `public/audio/`
+  com os nomes listados em `public/audio/README.md` — o app passa a usar o arquivo
+  sozinho e volta ao TTS no que faltar. Gravar só `ave-guia.mp3` e `pai-guia.mp3`
+  já cobre quase todo o terço.
 - **Fontes**: carregadas via `<link>` do Google Fonts em vez de `next/font`, para o
   build não depender de rede. Para offline perfeito, faça self-host com `next/font/local`.
 - **Prisma lazy**: o client é criado sob demanda (`db()`), nunca na carga do módulo,
@@ -92,7 +94,7 @@ public/sw.js          service worker (offline + push)
 
 ## Próximos passos sugeridos
 
-1. Áudio gravado por voz real (maior ganho de todos)
+1. Gravar os MP3 de `public/audio/` (maior ganho de todos — a estrutura já está pronta)
 2. Terço cantado (Ave Maria entre as dezenas)
 3. Ofício de Nossa Senhora
 4. Corrente de intenções: pedir oração anônima, outros rezam por você

@@ -3,10 +3,10 @@ import "./globals.css";
 import RegistrarSW from "@/components/RegistrarSW";
 
 export const metadata: Metadata = {
-  title: "Terço",
-  description: "Reze o terço com contador, mistérios, meditações e áudio guiado.",
+  title: "Reza Diária",
+  description: "Terço, Misericórdia, Ladainha, Angelus e novenas — com contador, meditações e áudio guiado.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Terço" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Reza Diária" },
 };
 
 export const viewport: Viewport = {
