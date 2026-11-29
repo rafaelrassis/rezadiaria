@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { horaCheia, horaPreferida } from "@/lib/store";
 import type { Cfg } from "@/lib/store";
 import Switch from "./Switch";
 
@@ -13,9 +14,11 @@ export default function Notificacao({ cfg, salvar }: { cfg: Cfg; salvar: (p: Par
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [suportado, setSuportado] = useState(true);
+  const [sugestao, setSugestao] = useState<{ hora: number; n: number; total: number } | null>(null);
 
   useEffect(() => {
     setSuportado("serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+    setSugestao(horaPreferida());
   }, []);
 
   const ligar = async () => {
@@ -39,6 +42,7 @@ export default function Notificacao({ cfg, salvar }: { cfg: Cfg; salvar: (p: Par
         body: JSON.stringify({
           subscription: { endpoint: j.endpoint, keys: j.keys },
           hora: cfg.hora,
+          angelus: cfg.angelus,
           tzOffset: new Date().getTimezoneOffset(),
         }),
       });
@@ -89,6 +93,19 @@ export default function Notificacao({ cfg, salvar }: { cfg: Cfg; salvar: (p: Par
             if (cfg.notif) ligar();
           }}
         />
+      </div>
+      {sugestao && horaCheia(sugestao.hora) !== cfg.hora && (
+        <button className="card" onClick={() => { salvar({ hora: horaCheia(sugestao.hora) }); if (cfg.notif) ligar(); }}>
+          <div>
+            <div className="t">Usar {sugestao.hora}h</div>
+            <div className="d">é a hora em que você costuma rezar ({sugestao.n} das últimas {sugestao.total})</div>
+          </div>
+          <div className="seta">›</div>
+        </button>
+      )}
+      <div className="row">
+        <div>Angelus<small>lembrete às 6h, 12h e 18h, além do diário</small></div>
+        <Switch on={cfg.angelus} onToggle={() => { salvar({ angelus: !cfg.angelus }); if (cfg.notif) setTimeout(ligar, 0); }} />
       </div>
       {erro && <div className="nota" style={{ color: "#d98a6a" }}>{erro}</div>}
     </>

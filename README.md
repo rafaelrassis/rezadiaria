@@ -35,6 +35,12 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Mês de Maria** (maio) e **Finados** (1 a 8/11) | não |
 | **Oração da Noite** com exame de consciência | não |
 | **Terço das crianças** (uma dezena, linguagem simples) | não |
+| **Coroa Franciscana** — as sete alegrias de Maria, 7 dezenas | não |
+| **Coroa Angélica de São Miguel** — os nove coros dos anjos | não |
+| **Terço dos Enfermos** — cinco curas do Evangelho | não |
+| **Arte sacra** nos 20 mistérios (obras em domínio público) | não |
+| **A sua hora** — a que horas você costuma rezar, e o lembrete sugere | não |
+| **Backup em arquivo** (JSON, com as suas intenções) | não |
 | **Seletor de voz** — voz do aparelho ou pastas de MP3 gravados | não |
 | **Card de streak** compartilhável (PNG gerado no canvas) | não |
 | **Card no fim de cada reza** — devoção, Ave-Marias e sequência | não |
@@ -42,6 +48,9 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | Evangelho do dia | não (API pública) |
 | **Corrente de intenções** — pedido anônimo rezado por outra pessoa, com filtro e denúncia | sim |
 | **Lembrete diário por notificação** | sim |
+| **Angelus** às 6h, 12h e 18h, opcional | sim |
+| **Cópia do histórico por código de 6 letras** | sim |
+| **"Rezaram pelo seu pedido"** — o retorno de quem pediu oração | sim |
 | **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
 | **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
 
@@ -89,7 +98,11 @@ src/lib/sala.ts       estado público da sala, compartilhado por GET, SSE e PATC
 src/lib/salaChave.ts  chave da sala fixa (sha256 + timingSafeEqual)
 src/lib/escuta.ts     pg_notify e a escolha da URL que aceita LISTEN
 src/lib/limpeza.ts    faxina de presenças e pedidos vencidos
-src/lib/__tests__/    75 testes (vitest): moderação, calendário e URL de escuta
+src/lib/backup.ts     pacote do histórico, validação e junção na restauração
+src/lib/devocoes.ts   São Miguel, Coroa Franciscana e Terço dos Enfermos
+src/lib/arte.ts       a obra de cada mistério
+scripts/baixar-arte.mjs   busca as obras no Wikimedia Commons
+src/lib/__tests__/    81 testes (vitest): moderação, calendário, escuta e backup
 src/lib/advento.ts    26 dias do Advento + velas da coroa
 src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
 src/lib/exame.ts      exame de consciência e orações da noite
@@ -146,6 +159,23 @@ rezadas e o próximo marco: 7, 30, 54 (a novena de 54 dias), 100 e 365 dias
 seguidos; 1.000, 5.000, 10.000 e 54.000 Ave-Marias. Guarda as últimas 2.000
 linhas, o bastante para anos.
 
+## Guardar a caminhada
+
+O app não tem conta, então streak, registro e marcos moram no `localStorage` —
+trocar de celular ou limpar o navegador apagava tudo. `/backup` resolve de dois jeitos:
+
+- **Código de 6 letras** (precisa de banco): sobe dias rezados, registro e ajustes.
+  **Intenção escrita à mão não sobe.** É texto pessoal sobre gente doente e gente que
+  morreu; isso fica no aparelho. Quem quiser levar tudo usa o arquivo.
+- **Arquivo JSON** (sem banco, offline): leva tudo, intenções incluídas, e fica com a
+  pessoa.
+
+Restaurar **junta, não substitui**: quem resgata num aparelho que já rezou não perde
+o que fez ali. Dia repetido não conta duas vezes e registro repetido cai pela chave
+`data|devoção|Ave-Marias`. O pacote passa por `validar()` antes de ser aplicado, porque
+um JSON editado à mão não pode corromper o histórico — campo torto é descartado, item
+por item, em vez de derrubar o pacote inteiro.
+
 ## A corrente e o modo família
 
 O modo família põe a tela na TV, com letra enorme, e muitas vezes é a criança que lê em
@@ -174,6 +204,25 @@ Três detalhes que decidem se isso funciona:
 3. **Sala cheia manda aviso demais.** Dez pessoas rezando são dez pings por ciclo. Cada
    aviso vira no máximo uma leitura a cada 1,5s (`DEBOUNCE`), então o teto é o mesmo do
    laço antigo e o caso comum — sala parada — custa quase nada.
+
+## A sua hora
+
+Cada reza concluída grava a hora local em `Registro.h`. Com cinco rezas e pelo menos
+40% delas na mesma hora, `horaPreferida()` responde — e aí "Sua caminhada" mostra o
+horário e o lembrete oferece usá-lo, em vez de a pessoa escolher no chute. Sem lastro,
+não responde nada: metade das rezas espalhadas não é padrão.
+
+## Arte sacra
+
+Uma obra por mistério, em `src/lib/arte.ts` — todas anteriores a 1900, de autor morto
+há mais de um século. As imagens **não estão no repo**: `npm run arte` busca cada uma no
+Wikimedia Commons pelo título e pelo autor (não por nome de arquivo, que muda), redimensiona
+com ImageMagick e salva em `public/arte/<conjunto>-<n>.jpg`. `--simular` lista o que seria
+baixado, com a licença e a página de cada arquivo.
+
+**Confira antes de comitar.** A busca pode trazer outra obra de mesmo nome, e a
+fotografia de um quadro em domínio público às vezes tem licença própria. Sem arquivo
+nenhum, `Arte.tsx` some sozinha e a tela fica como era.
 
 ## Faxina
 
@@ -301,5 +350,6 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
 2. Terço cantado (Ave Maria entre as dezenas)
 3. Ofício de Nossa Senhora
 4. Versionar o schema com `prisma migrate` — hoje é `db:push`, sem histórico
-5. Trocar o polling de presença por uma saída explícita (`beforeunload`), para o número
-   de pessoas cair na hora em vez de esperar a janela de 60s
+5. Gravador de voz dentro do app, para a pessoa gravar a voz da mãe ou da avó sem
+   passar por ffmpeg e commit
+6. Ofício de Nossa Senhora e terço cantado

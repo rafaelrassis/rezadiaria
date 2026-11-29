@@ -29,6 +29,7 @@ const PASSOS_INICIO: PassoTour[] = [
   { alvo: "caminhada", titulo: "Sua caminhada", texto: "Quantas Ave-Marias você já rezou desde sempre, o que mais reza e qual o próximo marco." },
   { alvo: "noite", titulo: "Antes de dormir", texto: "Um exame de consciência curto, em cinco blocos. Leva cinco minutos." },
   { alvo: "corrente", titulo: "Corrente de intenções", texto: "Peça oração de forma anônima. Seu pedido aparece para um estranho, e o dele aparece na sua terceira dezena." },
+  { alvo: "caminhada", titulo: "Guarde a caminhada", texto: "O app não tem conta: tudo mora neste aparelho. Em 'Guardar a caminhada' você cria uma cópia e traz de volta em qualquer celular." },
   { alvo: "ajustes", titulo: "Onde tudo se ajusta", texto: "Áudio guiado, voz, tamanho da letra, tema claro, lembrete diário e instalação do app. Vale abrir." },
 ];
 
@@ -162,6 +163,18 @@ export default function Menu() {
         <div><div className="t">Novenas</div><div className="d">{NOVENAS.length} novenas de 9 dias</div></div>
         <div className="seta">›</div>
       </button>
+      <button className="card" onClick={() => r.push("/rezar/coroa-franciscana")}>
+        <div><div className="t">Coroa Franciscana</div><div className="d">As sete alegrias de Nossa Senhora · 7 dezenas</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/sao-miguel")}>
+        <div><div className="t">Coroa Angélica de São Miguel</div><div className="d">Os nove coros dos anjos</div></div>
+        <div className="seta">›</div>
+      </button>
+      <button className="card" onClick={() => r.push("/rezar/enfermos")}>
+        <div><div className="t">Terço dos Enfermos</div><div className="d">Cinco curas do Evangelho, por quem está doente</div></div>
+        <div className="seta">›</div>
+      </button>
       <button className="card" data-tour="noite" onClick={() => r.push("/rezar/noite")}>
         <div><div className="t">Oração da Noite</div><div className="d">Exame do dia em 5 minutos, antes de dormir</div></div>
         <div className="seta">›</div>
@@ -176,6 +189,11 @@ export default function Menu() {
       </button>
       <button className="card" data-tour="corrente" onClick={() => r.push("/intencoes")}>
         <div><div className="t">Corrente de intenções</div><div className="d">Peça oração e reze pelo pedido de um estranho</div></div>
+        <div className="seta">›</div>
+      </button>
+
+      <button className="card" onClick={() => r.push("/backup")}>
+        <div><div className="t">Guardar a caminhada</div><div className="d">cópia do seu histórico, para não perder ao trocar de celular</div></div>
         <div className="seta">›</div>
       </button>
 
@@ -247,6 +265,10 @@ export default function Menu() {
         <div className="row">
           <div>Mostrar o texto das orações</div>
           <Switch on={cfg.ler} onToggle={() => salvar({ ler: !cfg.ler })} />
+        </div>
+        <div className="row">
+          <div>Arte nos mistérios<small>uma pintura clássica em cada mistério</small></div>
+          <Switch on={cfg.arte} onToggle={() => salvar({ arte: !cfg.arte })} />
         </div>
         <h3 style={{ marginTop: 14 }}>Aplicativo</h3>
         <InstalarAjustes />

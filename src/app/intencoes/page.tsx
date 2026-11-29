@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { pedirOracao } from "@/lib/grupoClient";
+import { pedirOracao, meusPedidos, MeuPedido } from "@/lib/grupoClient";
 import { moderar } from "@/lib/moderacao";
 
 export default function Intencoes() {
@@ -9,6 +9,10 @@ export default function Intencoes() {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<"" | "ok" | "limite" | "recusado" | "erro" | "enviando">("");
   const [motivo, setMotivo] = useState("");
+  const [meus, setMeus] = useState<MeuPedido[] | null>(null);
+
+  const carregarMeus = useCallback(() => { meusPedidos().then(setMeus).catch(() => {}); }, []);
+  useEffect(() => { carregarMeus(); }, [carregarMeus]);
 
   // o mesmo filtro do servidor roda aqui, para avisar antes de enviar
   const previa = texto.trim().length >= 5 ? moderar(texto) : null;
@@ -19,7 +23,7 @@ export default function Intencoes() {
     const r = await pedirOracao(texto);
     setEstado(r.estado);
     setMotivo(r.motivo ?? "");
-    if (r.estado === "ok") setTexto("");
+    if (r.estado === "ok") { setTexto(""); carregarMeus(); }
   };
 
   return (
@@ -37,6 +41,28 @@ export default function Intencoes() {
           alguém que você não conhece.
         </p>
       </div>
+
+      {!!meus?.length && (
+        <>
+          <div className="sect">Seus pedidos</div>
+          {meus.map((m) => (
+            <div className="lit" key={m.id}>
+              <p style={{ fontSize: 17 }}>{m.texto}</p>
+              <div className="ref">
+                {m.rezada === 0
+                  ? "ainda não foi sorteado para ninguém"
+                  : m.rezada === 1
+                  ? "1 pessoa rezou por isto"
+                  : `${m.rezada} pessoas rezaram por isto`}
+                {m.ativa ? "" : " · fora de circulação"}
+              </div>
+            </div>
+          ))}
+          <div className="nota">
+            Ninguém sabe que o pedido é seu, e você não sabe quem rezou. Só o número volta.
+          </div>
+        </>
+      )}
 
       <div className="sect">Seu pedido</div>
       <div className="int">

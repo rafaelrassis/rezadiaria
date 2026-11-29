@@ -18,6 +18,21 @@ export async function pingGrupo(codigo: string, passo: number, total: number) {
   } catch {}
 }
 
+/**
+ * Avisa que esta pessoa saiu. Usa sendBeacon porque na hora do `pagehide`
+ * um fetch comum costuma ser cancelado antes de sair.
+ */
+export function sairDaSala(codigo: string) {
+  const corpo = JSON.stringify({ anon: anonId() });
+  const url = `/api/grupo/${encodeURIComponent(codigo)}/sair`;
+  try {
+    const blob = new Blob([corpo], { type: "application/json" });
+    if (navigator.sendBeacon?.(url, blob)) return;
+  } catch {}
+  // keepalive mantém a requisição viva mesmo com a aba fechando
+  try { fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: corpo, keepalive: true }); } catch {}
+}
+
 export type EstadoSala = {
   codigo: string; nome: string | null; intencao: string | null; fixa: boolean;
   rezando: number; avemarias: number; progresso: number;
@@ -174,4 +189,15 @@ export async function denunciarIntencao(id: string): Promise<boolean> {
     });
     return r.ok;
   } catch { return false; }
+}
+
+export type MeuPedido = { id: string; texto: string; rezada: number; ativa: boolean; criadaEm: string };
+
+/** Os próprios pedidos, com quantas pessoas já rezaram por cada um. */
+export async function meusPedidos(): Promise<MeuPedido[] | null> {
+  try {
+    const r = await fetch(`/api/intencoes/meus?anon=${encodeURIComponent(anonId())}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    return ((await r.json()) as { pedidos: MeuPedido[] }).pedidos ?? [];
+  } catch { return null; }
 }

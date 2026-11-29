@@ -5,6 +5,7 @@ type Body = {
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
   hora?: string;
   tzOffset?: number;
+  angelus?: boolean;
 };
 
 export async function POST(req: Request) {
@@ -18,11 +19,12 @@ export async function POST(req: Request) {
 
   const hora = /^\d{2}:\d{2}$/.test(b.hora ?? "") ? b.hora! : "20:00";
   const tzOffset = Number.isFinite(b.tzOffset) ? Number(b.tzOffset) : 180;
+  const angelus = b.angelus === true;
 
   await db().inscricao.upsert({
     where: { endpoint: s.endpoint },
-    update: { p256dh: s.keys.p256dh, auth: s.keys.auth, hora, tzOffset, ativa: true },
-    create: { endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth, hora, tzOffset },
+    update: { p256dh: s.keys.p256dh, auth: s.keys.auth, hora, tzOffset, ativa: true, angelus },
+    create: { endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth, hora, tzOffset, angelus },
   });
   return NextResponse.json({ ok: true });
 }

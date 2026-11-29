@@ -40,11 +40,36 @@ export async function GET(req: Request) {
   const todos = new URL(req.url).searchParams.get("todos") === "1";
   const inscricoes = await db().inscricao.findMany({ where: { ativa: true } });
 
-  let enviadas = 0, removidas = 0;
+  /** Horas do Angelus, na hora local de cada aparelho. */
+  const ANGELUS_HORAS = [6, 12, 18];
+
+  let enviadas = 0, removidas = 0, angelus = 0;
   for (const ins of inscricoes) {
     // hora local do aparelho
     const local = new Date(agora.getTime() - ins.tzOffset * 60000);
     const [h] = ins.hora.split(":").map(Number);
+
+    // o Angelus é à parte do lembrete diário: três horários, texto próprio.
+    // `todos=1` (cron 1x/dia do Hobby) não dispara Angelus — sairia na hora errada.
+    if (!todos && ins.angelus && ANGELUS_HORAS.includes(local.getUTCHours()) && local.getUTCHours() !== h) {
+      const desde = ins.angelusEm ? agora.getTime() - ins.angelusEm.getTime() : Infinity;
+      if (desde > 2 * 3600_000) {
+        const q = local.getUTCHours();
+        try {
+          await webpush.sendNotification(
+            { endpoint: ins.endpoint, keys: { p256dh: ins.p256dh, auth: ins.auth } },
+            JSON.stringify({
+              title: q === 6 ? "Angelus da manhã" : q === 12 ? "Angelus do meio-dia" : "Angelus da tarde",
+              body: "O Anjo do Senhor anunciou a Maria.",
+              url: "/rezar/angelus",
+            })
+          );
+          await db().inscricao.update({ where: { id: ins.id }, data: { angelusEm: agora } });
+          angelus++;
+        } catch { /* endpoint morto cai na limpeza do lembrete diário */ }
+      }
+    }
+
     if (!todos && local.getUTCHours() !== h) continue;
     // não manda duas vezes no mesmo dia
     if (ins.enviadaEm && ins.enviadaEm.toISOString().slice(0, 10) === agora.toISOString().slice(0, 10)) continue;
@@ -88,5 +113,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, removidas, total: inscricoes.length, limpeza });
+  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza });
 }

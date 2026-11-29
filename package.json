@@ -11,7 +11,8 @@
     "vapid": "node scripts/vapid.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "vozes": "node --experimental-strip-types scripts/gravar-vozes.mjs"
+    "vozes": "node --experimental-strip-types scripts/gravar-vozes.mjs",
+    "arte": "node --experimental-strip-types scripts/baixar-arte.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",

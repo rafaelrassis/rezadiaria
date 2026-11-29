@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getRegistro, marcos, porDevocao, totalAves, Marco } from "@/lib/store";
+import { getRegistro, horaPreferida, marcos, porDevocao, totalAves, Marco } from "@/lib/store";
 import { nomeDevocao } from "@/lib/passos";
 import type { Devocao } from "@/lib/passos";
 import type { Conjunto } from "@/lib/oracoes";
@@ -10,6 +10,7 @@ export default function Historico({ diasSeguidos }: { diasSeguidos: number }) {
   const [aves, setAves] = useState(0);
   const [devs, setDevs] = useState<{ dev: string; n: number }[]>([]);
   const [ms, setMs] = useState<Marco[]>([]);
+  const [hp, setHp] = useState<{ hora: number; n: number; total: number } | null>(null);
 
   useEffect(() => {
     const r = getRegistro();
@@ -17,6 +18,7 @@ export default function Historico({ diasSeguidos }: { diasSeguidos: number }) {
     setAves(a);
     setDevs(porDevocao(r).slice(0, 4));
     setMs(marcos(diasSeguidos, a));
+    setHp(horaPreferida(r));
   }, [diasSeguidos]);
 
   if (!aves && !devs.length) return null;
@@ -49,6 +51,14 @@ export default function Historico({ diasSeguidos }: { diasSeguidos: number }) {
           </div>
         );
       })}
+
+      {hp && (
+        <div className="lit">
+          <h4>A sua hora</h4>
+          <p style={{ fontSize: 28, color: "var(--gold)" }}>por volta das {hp.hora}h</p>
+          <div className="ref">{hp.n} das suas últimas {hp.total} rezas começaram nesse horário</div>
+        </div>
+      )}
 
       {devs.length > 1 && (
         <div className="lit">

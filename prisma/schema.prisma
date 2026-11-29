@@ -18,6 +18,9 @@ model Inscricao {
   ativa     Boolean  @default(true)
   criadaEm  DateTime @default(now())
   enviadaEm DateTime?
+  /// lembrete do Angelus às 6h, 12h e 18h, além do lembrete diário
+  angelus   Boolean  @default(false)
+  angelusEm DateTime?
 
   @@index([ativa, hora])
 }
@@ -77,4 +80,19 @@ model Denuncia {
   criadaEm   DateTime @default(now())
 
   @@unique([intencaoId, anon])
+}
+
+/// Cópia do histórico de quem não tem conta, resgatada por um código curto.
+/// Guarda só o que não dá para redigitar: dias rezados, registro e ajustes.
+/// Intenção escrita à mão não entra — essa fica só no aparelho e no JSON local.
+model Backup {
+  id         String   @id @default(cuid())
+  codigo     String   @unique
+  dados      String
+  criadoEm   DateTime @default(now())
+  salvoEm    DateTime @updatedAt
+  /// id anônimo de quem criou, para o mesmo aparelho poder regravar
+  anon       String
+
+  @@index([salvoEm])
 }

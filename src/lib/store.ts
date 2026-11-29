@@ -28,13 +28,17 @@ export type Cfg = {
    * estar na TV, com criança lendo em voz alta.
    */
   correnteFamilia: boolean;
+  /** lembrete do Angelus às 6h, 12h e 18h */
+  angelus: boolean;
+  /** pintura clássica em cada mistério; sem arquivo em /arte, não muda nada */
+  arte: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
   fonte: 0, tema: "escuro",
   voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true, clique: false,
-  correnteFamilia: false,
+  correnteFamilia: false, angelus: false, arte: true,
 };
 
 export const getCfg = (): Cfg => {
@@ -50,14 +54,15 @@ export const setCfg = (c: Cfg) => s("terco_cfg", c);
 export const getHist = (): string[] => j<string[]>("terco_hist", []);
 
 /** Uma linha por reza concluída, para o histórico e os marcos. */
-export type Registro = { d: string; dev: string; aves: number };
+/** `h` = hora local (0-23) em que a reza terminou; ausente nos registros antigos. */
+export type Registro = { d: string; dev: string; aves: number; h?: number };
 export const getRegistro = (): Registro[] => j<Registro[]>("terco_registro", []);
 
 export const marcarHoje = (dev = "terco", aves = 0) => {
   const h = getHist(), d = diaStr();
   if (!h.includes(d)) { h.push(d); s("terco_hist", h); }
   const r = getRegistro();
-  r.push({ d, dev, aves });
+  r.push({ d, dev, aves, h: new Date().getHours() });
   // guarda no máximo 2000 linhas, o bastante para anos de reza
   s("terco_registro", r.slice(-2000));
   return h;
@@ -72,6 +77,25 @@ export function porDevocao(r = getRegistro()): { dev: string; n: number }[] {
   for (const x of r) m.set(x.dev, (m.get(x.dev) ?? 0) + 1);
   return [...m.entries()].map(([dev, n]) => ({ dev, n })).sort((a, b) => b.n - a.n);
 }
+
+/**
+ * A que horas a pessoa costuma rezar, pela moda das últimas rezas.
+ * Serve para sugerir o lembrete nesse horário em vez de ela escolher no chute.
+ * Só responde com lastro: menos de 5 rezas com hora não dizem nada.
+ */
+export function horaPreferida(r = getRegistro()): { hora: number; n: number; total: number } | null {
+  const comHora = r.filter((x) => typeof x.h === "number");
+  if (comHora.length < 5) return null;
+  const caixas = new Map<number, number>();
+  for (const x of comHora) caixas.set(x.h as number, (caixas.get(x.h as number) ?? 0) + 1);
+  const [hora, n] = [...caixas.entries()].sort((a, b) => b[1] - a[1])[0];
+  // sem concentração não há padrão: exige pelo menos 40% das rezas na mesma hora
+  if (n / comHora.length < 0.4) return null;
+  return { hora, n, total: comHora.length };
+}
+
+/** "20:00" a partir da hora cheia, no formato que o input[type=time] espera. */
+export const horaCheia = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 export type Marco = { nome: string; alvo: number; atual: number; tipo: "dias" | "aves" };
 

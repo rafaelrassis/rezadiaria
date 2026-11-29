@@ -11,16 +11,17 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
 import Rosario, { posicaoNoRosario } from "@/components/Rosario";
+import Arte from "@/components/Arte";
 import Tema from "@/components/Tema";
 import Tour, { PassoTour, jaViu } from "@/components/Tour";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
-import { pingGrupo } from "@/lib/grupoClient";
+import { pingGrupo, sairDaSala } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
   "advento", "novena-natal", "viasacra", "maria", "finados", "noite", "crianca",
-  "rosario", "rosario-completo",
+  "rosario", "rosario-completo", "sao-miguel", "coroa-franciscana", "enfermos",
 ];
 
 const PASSOS_REZO: PassoTour[] = [
@@ -32,7 +33,7 @@ const PASSOS_REZO: PassoTour[] = [
 ];
 
 /** devoções que seguem a estrutura de contas do rosário */
-const COM_ROSARIO = new Set<Devocao>(["terco", "rosario", "rosario-completo", "misericordia", "crianca"]);
+const COM_ROSARIO = new Set<Devocao>(["terco", "rosario", "rosario-completo", "misericordia", "crianca", "coroa-franciscana", "enfermos"]);
 
 export default function Rezar({ params }: { params: Promise<{ dev: string }> }) {
   const { dev: devParam } = use(params);
@@ -145,6 +146,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     return () => clearInterval(t);
   }, [sala, p, i, passos.length]);
 
+  // sai da sala ao fechar ou ao terminar, para o contador cair na hora
+  useEffect(() => {
+    if (!sala) return;
+    const sair = () => sairDaSala(sala);
+    // pagehide cobre o fechar da aba e o iOS mandando o app para segundo plano
+    window.addEventListener("pagehide", sair);
+    return () => { window.removeEventListener("pagehide", sair); sair(); };
+  }, [sala]);
+
   const podeCorrente = mostraCorrente(cfg);
 
   useEffect(() => {
@@ -216,7 +226,9 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
             {p.dezGlobal
               ? `Dezena ${p.dezGlobal} de ${dev === "rosario-completo" ? 20 : 15}`
               : p.dez
-              ? `Dezena ${p.dez} de ${dev === "viasacra" ? 14 : 5}`
+              ? `${dev === "sao-miguel" ? "Coro" : "Dezena"} ${p.dez} de ${
+                  dev === "viasacra" ? 14 : dev === "sao-miguel" ? 9 : dev === "coroa-franciscana" ? 7 : 5
+                }`
               : dev === "novena"
               ? `Dia ${diaNov.current} de 9`
               : ""}
@@ -231,6 +243,9 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {p.s && <div className="sub">{p.s}</div>}
         {p.med && (!cfg.ler || ["temaDia", "proposito", "estacao", "novenaDia"].includes(p.x)) && (
           <div className="medit">{p.med}</div>
+        )}
+        {cfg.arte && p.x === "misterio" && p.conj && (
+          <Arte conj={p.conj} dez={dev === "crianca" ? (p.n ?? 1) : (p.dez ?? 1)} />
         )}
         {intencao && <div className="intencao">por {intencao}</div>}
         {corrente && podeCorrente && p.dez === 3 && (
@@ -337,6 +352,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
             <Switch on={cfg.correnteFamilia} onToggle={() => salvar({ correnteFamilia: !cfg.correnteFamilia })} />
           </div>
         )}
+        <div className="row">
+          <div>Arte nos mistérios<small>uma pintura clássica em cada mistério</small></div>
+          <Switch on={cfg.arte} onToggle={() => salvar({ arte: !cfg.arte })} />
+        </div>
         <div className="row">
           <div>Mostrar o rosário<small>desenho das contas em vez das bolinhas</small></div>
           <Switch on={cfg.rosario} onToggle={() => salvar({ rosario: !cfg.rosario })} />

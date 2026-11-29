@@ -2,11 +2,13 @@ import { O, DUETO, M, LADAINHA, INVOCACOES, ANGELUS, NOVENAS, Conjunto } from ".
 import { diaAdventoDe, VELAS } from "./advento";
 import { NOVENA_NATAL, VIA_SACRA, MES_DE_MARIA, FINADOS } from "./sazonais";
 import { EXAME, ORACOES_NOITE } from "./exame";
+import { ALEGRIAS, COROS_ANGELICOS, CURAS, INVOCACAO_ENFERMOS, PATRONOS_MIGUEL } from "./devocoes";
 
 export type Devocao =
   | "terco" | "misericordia" | "ladainha" | "angelus" | "novena"
   | "advento" | "novena-natal" | "viasacra" | "maria" | "finados"
-  | "noite" | "crianca" | "rosario" | "rosario-completo";
+  | "noite" | "crianca" | "rosario" | "rosario-completo"
+  | "sao-miguel" | "coroa-franciscana" | "enfermos";
 
 export type Passo = {
   t: string;
@@ -20,6 +22,8 @@ export type Passo = {
   dezGlobal?: number;
   /** qual conjunto de mistérios, no Rosário */
   parte?: number;
+  /** conjunto deste mistério, para a arte saber qual obra mostrar */
+  conj?: Conjunto;
   guia?: string;
   resp?: string;
   lista?: string[];
@@ -57,7 +61,7 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
       p.push({ t: M[c].nome, s: `${ci + 1}ª parte do Rosário`, x: "parte", parte: ci + 1 });
       M[c].lista.forEach(([mist, med], d) => {
         dezGlobal++;
-        p.push({ t: `${d + 1}º Mistério`, s: mist, med, x: "misterio", dez: d + 1, dezGlobal, parte: ci + 1 });
+        p.push({ t: `${d + 1}º Mistério`, s: mist, med, x: "misterio", dez: d + 1, dezGlobal, parte: ci + 1, conj: c });
         p.push({ t: "Pai Nosso", x: "pai", dez: d + 1, dezGlobal, parte: ci + 1 });
         for (let n = 1; n <= 10; n++)
           p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1, dezGlobal, parte: ci + 1 });
@@ -77,7 +81,7 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
     );
     p.push({ t: "Glória ao Pai", x: "gloria" });
     m.lista.forEach(([mist, med], d) => {
-      p.push({ t: `${d + 1}º Mistério`, s: mist, med, x: "misterio", dez: d + 1 });
+      p.push({ t: `${d + 1}º Mistério`, s: mist, med, x: "misterio", dez: d + 1, conj });
       p.push({ t: "Pai Nosso", x: "pai", dez: d + 1 });
       for (let n = 1; n <= 10; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1 });
       p.push({ t: "Glória ao Pai", x: "gloria", dez: d + 1 });
@@ -88,8 +92,9 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
 
   if (dev === "crianca") {
     const m = M[conj];
-    const [mist, med] = m.lista[Math.floor(Math.random() * m.lista.length)];
-    p.push({ t: "Vamos rezar uma dezena", s: mist, med, x: "misterio", dez: 1 });
+    const sorteado = Math.floor(Math.random() * m.lista.length);
+    const [mist, med] = m.lista[sorteado];
+    p.push({ t: "Vamos rezar uma dezena", s: mist, med, x: "misterio", dez: 1, conj, n: sorteado + 1 });
     p.push({ t: "Pai Nosso", x: "pai", dez: 1 });
     for (let n = 1; n <= 10; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: 1 });
     p.push({ t: "Glória ao Pai", x: "gloria", dez: 1 });
@@ -190,6 +195,49 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
     p.push({ t: "Glória ao Pai", x: "gloria" });
   }
 
+  if (dev === "sao-miguel") {
+    p.push({ t: "Ó Deus, vinde em meu auxílio", s: "Senhor, apressai-vos em socorrer-me.", x: "vr",
+      guia: "Ó Deus, vinde em meu auxílio.", resp: "Senhor, apressai-vos em socorrer-me." });
+    p.push({ t: "Glória ao Pai", x: "gloria" });
+    COROS_ANGELICOS.forEach((c, k) => {
+      p.push({ t: `${k + 1}º Coro — ${c.coro}`, s: `Por intercessão de São Miguel e do coro dos ${c.coro},`,
+        med: c.graca, x: "temaDia", dez: k + 1 });
+      p.push({ t: "Pai Nosso", x: "pai", dez: k + 1 });
+      for (let n = 1; n <= 3; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 3, dez: k + 1 });
+    });
+    PATRONOS_MIGUEL.forEach((s2) => p.push({ t: "Pai Nosso", s: s2, x: "pai" }));
+    p.push({ t: "São Miguel Arcanjo", s: "defendei-nos no combate.", x: "vr",
+      guia: "São Miguel Arcanjo, defendei-nos no combate,", resp: "sede o nosso refúgio contra as maldades e ciladas do demônio." });
+  }
+
+  if (dev === "coroa-franciscana") {
+    p.push({ t: "Pai Nosso", x: "pai" });
+    ALEGRIAS.forEach(([alegria, med], d) => {
+      p.push({ t: `${d + 1}ª Alegria`, s: alegria, med, x: "misterio", dez: d + 1 });
+      p.push({ t: "Pai Nosso", x: "pai", dez: d + 1 });
+      for (let n = 1; n <= 10; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1 });
+      p.push({ t: "Glória ao Pai", x: "gloria", dez: d + 1 });
+    });
+    // duas Ave-Marias fecham 72, os anos de vida de Maria pela tradição
+    for (let n = 1; n <= 2; n++) p.push({ t: "Ave Maria", s: "pelos 72 anos de Nossa Senhora", x: "ave", n, tot: 2 });
+    p.push({ t: "Pai Nosso", s: "pelas intenções do Papa", x: "pai" });
+    p.push({ t: "Ave Maria", s: "pelas intenções do Papa", x: "ave", n: 1, tot: 1 });
+    p.push({ t: "Salve Rainha", x: "salve" });
+  }
+
+  if (dev === "enfermos") {
+    p.push({ t: "Creio", x: "credo" });
+    CURAS.forEach(([cura, med], d) => {
+      p.push({ t: `${d + 1}ª Dezena`, s: cura, med, x: "misterio", dez: d + 1 });
+      p.push({ t: "Pai Nosso", x: "pai", dez: d + 1 });
+      for (let n = 1; n <= 10; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1 });
+      p.push({ t: "Glória ao Pai", x: "gloria", dez: d + 1 });
+      p.push({ t: "Jesus, médico divino", s: INVOCACAO_ENFERMOS[1], x: "vr",
+        guia: INVOCACAO_ENFERMOS[0], resp: INVOCACAO_ENFERMOS[1], dez: d + 1 });
+    });
+    p.push({ t: "Salve Rainha", x: "salve" });
+  }
+
   p.push({ t: "Sinal da Cruz", x: "sinal" });
   p.push({ t: "Concluído", x: "fim" });
   return p;
@@ -208,6 +256,9 @@ const NOMES: Partial<Record<Devocao, string>> = {
   crianca: "Terço das crianças",
   rosario: "Rosário",
   "rosario-completo": "Rosário completo",
+  "sao-miguel": "Coroa Angélica de São Miguel",
+  "coroa-franciscana": "Coroa Franciscana",
+  enfermos: "Terço dos Enfermos",
 };
 
 export function nomeDevocao(dev: Devocao, conj: Conjunto, novenaSlug?: string): string {
