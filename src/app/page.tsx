@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { M, NOVENAS, conjuntoDeHoje, Conjunto } from "@/lib/oracoes";
-import { getCfg, setCfg, getHist, streak, getIntencoes, setIntencoes, getPos, getNovena, diaStr, Cfg } from "@/lib/store";
+import { getCfg, setCfg, getHist, streak, getIntencoes, setIntencoes, getFamilia, setFamilia, getPos, getNovena, diaStr, Cfg } from "@/lib/store";
 import { nomeDevocao } from "@/lib/passos";
 import Sheet from "@/components/Sheet";
 import Switch from "@/components/Switch";
@@ -17,6 +17,7 @@ import Tour, { PassoTour, esquecerTours, jaViu } from "@/components/Tour";
 import Tema from "@/components/Tema";
 import { VOZES, vozDisponivel } from "@/lib/audio";
 import { compartilharCard } from "@/lib/card";
+import { horaDeAgora } from "@/lib/oficio";
 
 const DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
 
@@ -45,6 +46,8 @@ export default function Menu() {
   const [shCfg, setShCfg] = useState(false);
   const [vozesOk, setVozesOk] = useState<string[]>(["sistema"]);
   const [compart, setCompart] = useState("");
+  const [fam, setFam] = useState<string[]>([]);
+  const [nomeNovo, setNomeNovo] = useState("");
   const [tour, setTour] = useState(false);
   const pos = pronto ? getPos() : null;
 
@@ -53,6 +56,7 @@ export default function Menu() {
     setConj((p?.conj as Conjunto) ?? conjuntoDeHoje());
     setHist(getHist());
     setInt(getIntencoes());
+    setFam(getFamilia());
     setC(getCfg());
     setPronto(true);
     if (!jaViu("inicio")) setTour(true);
@@ -163,6 +167,11 @@ export default function Menu() {
         <div><div className="t">Novenas</div><div className="d">{NOVENAS.length} novenas de 9 dias</div></div>
         <div className="seta">›</div>
       </button>
+      <button className="card" onClick={() => r.push("/rezar/oficio")}>
+        <div><div className="t">Pequeno Ofício de Nossa Senhora</div>
+          <div className="d">{horaDeAgora().nome} — {horaDeAgora().quando} · versão curta</div></div>
+        <div className="seta">›</div>
+      </button>
       <button className="card" onClick={() => r.push("/rezar/coroa-franciscana")}>
         <div><div className="t">Coroa Franciscana</div><div className="d">As sete alegrias de Nossa Senhora · 7 dezenas</div></div>
         <div className="seta">›</div>
@@ -269,6 +278,36 @@ export default function Menu() {
         <div className="row">
           <div>Arte nos mistérios<small>uma pintura clássica em cada mistério</small></div>
           <Switch on={cfg.arte} onToggle={() => salvar({ arte: !cfg.arte })} />
+        </div>
+        <div className="row">
+          <div>Terço cantado<small>Ave, ave, ave Maria entre as dezenas</small></div>
+          <Switch on={cfg.cantado} onToggle={() => salvar({ cantado: !cfg.cantado })} />
+        </div>
+
+        <h3 style={{ marginTop: 14 }}>Rezar em família</h3>
+        <div className="row">
+          <div>Revezar quem puxa<small>o app mostra de quem é a vez em cada dezena</small></div>
+          <Switch on={cfg.revezar} onToggle={() => salvar({ revezar: !cfg.revezar })} />
+        </div>
+        {fam.map((nome, k) => (
+          <div className="row" key={`${nome}-${k}`}>
+            <div>{k + 1}ª dezena em diante · {nome}</div>
+            <button className="bt" style={{ flex: "none", padding: "7px 12px" }}
+              onClick={() => { const v = fam.filter((_, i) => i !== k); setFam(v); setFamilia(v); }}>tirar</button>
+          </div>
+        ))}
+        <div className="int">
+          <label>Quem reza junto</label>
+          <input value={nomeNovo} placeholder="Vó Maria" maxLength={24}
+            onChange={(e) => setNomeNovo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !nomeNovo.trim()) return;
+              const v = [...fam, nomeNovo.trim()].slice(0, 12);
+              setFam(v); setFamilia(v); setNomeNovo("");
+            }} />
+        </div>
+        <div className="nota">
+          Digite um nome e aperte Enter. A ordem é a ordem das dezenas, e a lista fica só neste aparelho.
         </div>
         <h3 style={{ marginTop: 14 }}>Aplicativo</h3>
         <InstalarAjustes />

@@ -5,7 +5,7 @@ import { M, O, conjuntoDeHoje, Conjunto, NOVENAS } from "@/lib/oracoes";
 import { diaDoAdvento, diaNovenaNatal } from "@/lib/tempos";
 import { sortearIntencao, denunciarIntencao, IntencaoPublica } from "@/lib/grupoClient";
 import { Devocao, Passo, montar, nomeDevocao, partes } from "@/lib/passos";
-import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, mostraCorrente, getHist, streak, Cfg } from "@/lib/store";
+import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, mostraCorrente, getFamilia, quemPuxa, getHist, streak, Cfg } from "@/lib/store";
 import { compartilharFim } from "@/lib/card";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
@@ -21,7 +21,7 @@ import { pingGrupo, sairDaSala } from "@/lib/grupoClient";
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
   "advento", "novena-natal", "viasacra", "maria", "finados", "noite", "crianca",
-  "rosario", "rosario-completo", "sao-miguel", "coroa-franciscana", "enfermos",
+  "rosario", "rosario-completo", "sao-miguel", "coroa-franciscana", "enfermos", "oficio",
 ];
 
 const PASSOS_REZO: PassoTour[] = [
@@ -53,6 +53,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const [shCfg, setShCfg] = useState(false);
   const [tour, setTour] = useState(false);
   const [int, setInt] = useState<string[]>([]);
+  const [familia, setFam] = useState<string[]>([]);
   const diaNov = useRef(1);
   const diaSaz = useRef(1);
   const [corrente, setCorrente] = useState<IntencaoPublica | null>(null);
@@ -75,13 +76,20 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
       : 1;
     setC(getCfg());
     setInt(getIntencoes());
+    setFam(getFamilia());
     setPronto(true);
     if (!jaViu("rezo")) setTour(true);
   }, [novenaSlug]);
 
   const passos = useMemo<Passo[]>(
-    () => (pronto ? montar(dev, conj, { novenaSlug, diaNovena: diaNov.current, diaSazonal: diaSaz.current }) : []),
-    [pronto, dev, conj, novenaSlug]
+    () =>
+      pronto
+        ? montar(dev, conj, {
+            novenaSlug, diaNovena: diaNov.current, diaSazonal: diaSaz.current,
+            horaOficio: qs.get("hora") ?? undefined, cantado: cfg.cantado,
+          })
+        : [],
+    [pronto, dev, conj, novenaSlug, cfg.cantado, qs]
   );
 
   useEffect(() => {
@@ -247,6 +255,9 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {cfg.arte && p.x === "misterio" && p.conj && (
           <Arte conj={p.conj} dez={dev === "crianca" ? (p.n ?? 1) : (p.dez ?? 1)} />
         )}
+        {cfg.revezar && p.dez && quemPuxa(familia, p.dez) && (
+          <div className="puxa">puxa <b>{quemPuxa(familia, p.dez)}</b></div>
+        )}
         {intencao && <div className="intencao">por {intencao}</div>}
         {corrente && podeCorrente && p.dez === 3 && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14 }}>
@@ -350,6 +361,16 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div className="row">
             <div>Pedido de estranhos<small>no modo família fica escondido, a menos que você queira</small></div>
             <Switch on={cfg.correnteFamilia} onToggle={() => salvar({ correnteFamilia: !cfg.correnteFamilia })} />
+          </div>
+        )}
+        <div className="row">
+          <div>Terço cantado<small>Ave, ave, ave Maria entre as dezenas</small></div>
+          <Switch on={cfg.cantado} onToggle={() => salvar({ cantado: !cfg.cantado })} />
+        </div>
+        {familia.length > 0 && (
+          <div className="row">
+            <div>Revezar quem puxa<small>{familia.join(", ")}</small></div>
+            <Switch on={cfg.revezar} onToggle={() => salvar({ revezar: !cfg.revezar })} />
           </div>
         )}
         <div className="row">

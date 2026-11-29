@@ -32,13 +32,17 @@ export type Cfg = {
   angelus: boolean;
   /** pintura clássica em cada mistério; sem arquivo em /arte, não muda nada */
   arte: boolean;
+  /** Ave Maria cantada entre as dezenas do terço */
+  cantado: boolean;
+  /** sorteia quem puxa cada dezena, para rezar em família num aparelho só */
+  revezar: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
   fonte: 0, tema: "escuro",
   voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true, clique: false,
-  correnteFamilia: false, angelus: false, arte: true,
+  correnteFamilia: false, angelus: false, arte: true, cantado: false, revezar: false,
 };
 
 export const getCfg = (): Cfg => {
@@ -138,3 +142,11 @@ export const avancarNovena = (slug: string) => {
  * o opt-in explícito, porque aí o texto de um estranho vai para a TV.
  */
 export const mostraCorrente = (c: Cfg) => c.corrente && (!c.familia || c.correnteFamilia);
+
+/** Quem reza junto, para o revezamento das dezenas. Fica só neste aparelho. */
+export const getFamilia = (): string[] => j<string[]>("terco_familia", []);
+export const setFamilia = (v: string[]) => s("terco_familia", v.map((x) => x.trim()).filter(Boolean).slice(0, 12));
+
+/** De quem é a vez na dezena `dez` (1-based). */
+export const quemPuxa = (nomes: string[], dez: number): string | null =>
+  nomes.length ? nomes[(dez - 1) % nomes.length] : null;

@@ -30,7 +30,7 @@ export function marcaDoPasso(p?: Passo): Marca {
     return "misterio";
 
   // fecho de dezena: três toques
-  if (["gloria", "fatima", "santoDeus"].includes(p.x)) return "dezena";
+  if (["gloria", "fatima", "santoDeus", "canto"].includes(p.x)) return "dezena";
 
   // as contas que se repetem muito: um toque leve
   if (["ave", "paixao", "lad", "vr"].includes(p.x)) return "conta";

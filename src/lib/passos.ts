@@ -3,12 +3,13 @@ import { diaAdventoDe, VELAS } from "./advento";
 import { NOVENA_NATAL, VIA_SACRA, MES_DE_MARIA, FINADOS } from "./sazonais";
 import { EXAME, ORACOES_NOITE } from "./exame";
 import { ALEGRIAS, COROS_ANGELICOS, CURAS, INVOCACAO_ENFERMOS, PATRONOS_MIGUEL } from "./devocoes";
+import { horaDeAgora, horaPorSlug } from "./oficio";
 
 export type Devocao =
   | "terco" | "misericordia" | "ladainha" | "angelus" | "novena"
   | "advento" | "novena-natal" | "viasacra" | "maria" | "finados"
   | "noite" | "crianca" | "rosario" | "rosario-completo"
-  | "sao-miguel" | "coroa-franciscana" | "enfermos";
+  | "sao-miguel" | "coroa-franciscana" | "enfermos" | "oficio";
 
 export type Passo = {
   t: string;
@@ -31,13 +32,17 @@ export type Passo = {
 
 export type OpcoesMontagem = {
   novenaSlug?: string;
+  /** hora do Pequeno Ofício; sem ela, a do relógio */
+  horaOficio?: string;
+  /** insere a Ave Maria cantada entre as dezenas */
+  cantado?: boolean;
   diaNovena?: number;
   /** dia do Advento (1..28), do Mês de Maria (1..31) ou de Finados (1..8) */
   diaSazonal?: number;
 };
 
 export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}): Passo[] {
-  const { novenaSlug, diaNovena = 1, diaSazonal = 1 } = opts;
+  const { novenaSlug, diaNovena = 1, diaSazonal = 1, horaOficio, cantado = false } = opts;
   const p: Passo[] = [];
   p.push({ t: "Sinal da Cruz", x: "sinal" });
 
@@ -86,6 +91,9 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
       for (let n = 1; n <= 10; n++) p.push({ t: "Ave Maria", x: "ave", n, tot: 10, dez: d + 1 });
       p.push({ t: "Glória ao Pai", x: "gloria", dez: d + 1 });
       p.push({ t: "Ó meu Jesus", x: "fatima", dez: d + 1 });
+      // o canto entra entre as dezenas, nunca depois da última
+      if (cantado && d < m.lista.length - 1)
+        p.push({ t: "Ave, ave, ave Maria", s: "cantado", x: "canto", dez: d + 1 });
     });
     p.push({ t: "Salve Rainha", x: "salve" });
   }
@@ -239,6 +247,18 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
     p.push({ t: "Salve Rainha", x: "salve" });
   }
 
+  if (dev === "oficio") {
+    const h = horaPorSlug(horaOficio) ?? horaDeAgora();
+    p.push({ t: "Ó Deus, vinde em meu auxílio", s: "Senhor, apressai-vos em socorrer-me.", x: "vr",
+      guia: "Ó Deus, vinde em meu auxílio.", resp: "Senhor, apressai-vos em socorrer-me." });
+    p.push({ t: "Glória ao Pai", x: "gloria" });
+    p.push({ t: h.nome, s: h.quando, med: h.hino, x: "temaDia" });
+    p.push({ t: "Antífona", s: h.antifona, x: "vr", guia: h.antifona, resp: "" });
+    p.push({ t: "Ave Maria", x: "ave", n: 1, tot: 1 });
+    p.push({ t: "Oremos", med: h.oracao, x: "temaDia" });
+    p.push({ t: "Salve Rainha", x: "salve" });
+  }
+
   p.push({ t: "Sinal da Cruz", x: "sinal" });
   p.push({ t: "Concluído", x: "fim" });
   return p;
@@ -260,6 +280,7 @@ const NOMES: Partial<Record<Devocao, string>> = {
   "sao-miguel": "Coroa Angélica de São Miguel",
   "coroa-franciscana": "Coroa Franciscana",
   enfermos: "Terço dos Enfermos",
+  oficio: "Pequeno Ofício de Nossa Senhora",
 };
 
 export function nomeDevocao(dev: Devocao, conj: Conjunto, novenaSlug?: string): string {
@@ -279,6 +300,7 @@ export function partes(p: Passo): [string, string] {
   if (p.x === "novenaDia" || p.x === "temaDia" || p.x === "proposito") return [[p.t, p.s, p.med].filter(Boolean).join(". "), ""];
   if (p.x === "estacao") return [`${p.t}. ${p.s ?? ""}. ${p.med ?? ""}`, ""];
   if (p.x === "parte") return [`${p.t}.`, ""];
+  if (p.x === "canto") return ["Ave, ave, ave Maria.", ""];
   if (p.x === "exame") return [`${p.t}. ${(p.lista ?? []).join(" ")}`, ""];
   if (p.x === "contricao") return [ORACOES_NOITE.contricao, ""];
   if (p.x === "entrega") return [ORACOES_NOITE.entrega, ""];

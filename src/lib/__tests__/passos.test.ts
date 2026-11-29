@@ -3,12 +3,14 @@ import { Devocao, montar, nomeDevocao, partes } from "../passos";
 import { marcaDoPasso } from "../tato";
 import { M, NOVENAS, Conjunto } from "../oracoes";
 import { GRAVAVEIS } from "../audio";
+import { HORAS, horaDeAgora } from "../oficio";
+import { quemPuxa } from "../store";
 
 const TODAS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
   "advento", "novena-natal", "viasacra", "maria", "finados",
   "noite", "crianca", "rosario", "rosario-completo",
-  "sao-miguel", "coroa-franciscana", "enfermos",
+  "sao-miguel", "coroa-franciscana", "enfermos", "oficio",
 ];
 
 /** Tipos de passo que o app sabe desenhar e narrar. */
@@ -16,7 +18,7 @@ const X_CONHECIDOS = new Set([
   "sinal", "credo", "pai", "ave", "gloria", "fatima", "salve", "eternoPai",
   "paixao", "santoDeus", "angelusOra", "contricao", "entrega", "anjo",
   "misterio", "estacao", "parte", "temaDia", "proposito", "novenaDia",
-  "exame", "lad", "vr", "fim",
+  "exame", "lad", "vr", "canto", "fim",
 ]);
 
 const monta = (d: Devocao, c: Conjunto = "gozosos") =>
@@ -153,4 +155,44 @@ describe("limites das devoções com dia", () => {
     const p = montar("novena", "gozosos", { novenaSlug: "nao-existe", diaNovena: 1 });
     expect(p.some((x) => x.x === "novenaDia")).toBe(true);
   });
+});
+
+describe("Pequeno Ofício, terço cantado e revezamento", () => {
+  it("o Ofício monta em qualquer hora do dia", () => {
+    for (const h of HORAS) {
+      const p = montar("oficio", "gozosos", { horaOficio: h.slug });
+      expect(p.some((x) => x.t === h.nome), h.slug).toBe(true);
+      expect(p[p.length - 1].x).toBe("fim");
+    }
+  });
+  it("hora desconhecida cai na hora do relógio", () => {
+    const p = montar("oficio", "gozosos", { horaOficio: "nao-existe" });
+    expect(p.length).toBeGreaterThan(5);
+  });
+  it("horaDeAgora cobre as 24 horas", () => {
+    for (let h = 0; h < 24; h++) {
+      const d = new Date(2026, 0, 1, h, 30);
+      expect(horaDeAgora(d), String(h)).toBeTruthy();
+    }
+  });
+  it("o canto entra entre as dezenas, nunca depois da última", () => {
+    const sem = montar("terco", "gozosos", { cantado: false }).filter((p) => p.x === "canto");
+    const com = montar("terco", "gozosos", { cantado: true });
+    expect(sem).toHaveLength(0);
+    expect(com.filter((p) => p.x === "canto")).toHaveLength(4);
+    // o último passo cantado vem antes da Salve Rainha
+    const iCanto = com.map((p, k) => (p.x === "canto" ? k : -1)).filter((k) => k >= 0).pop()!;
+    expect(com.findIndex((p) => p.x === "salve")).toBeGreaterThan(iCanto);
+  });
+  it("o canto não deixa passo mudo nem dueto vazio", () => {
+    for (const p of montar("terco", "gozosos", { cantado: true })) {
+      expect(marcaDoPasso(p)).not.toBe("nada");
+      if (p.x !== "fim") expect(partes(p)[0].trim().length).toBeGreaterThan(0);
+    }
+  });
+  it("o revezamento dá a volta na lista", () => {
+    const nomes = ["Ana", "Bento", "Clara"];
+    expect([1, 2, 3, 4, 5].map((d) => quemPuxa(nomes, d))).toEqual(["Ana", "Bento", "Clara", "Ana", "Bento"]);
+  });
+  it("sem ninguém na lista, não há quem puxe", () => expect(quemPuxa([], 1)).toBeNull());
 });
