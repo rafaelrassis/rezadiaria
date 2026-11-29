@@ -140,3 +140,99 @@ export async function compartilharAdvento(rezados: number, total: number) {
     return "baixado" as const;
   } catch { return "erro" as const; }
 }
+
+/**
+ * Card do fim de uma reza qualquer — não só do streak. É o gatilho de
+ * compartilhamento mais barato do app: a pessoa acabou de rezar e está na
+ * tela de "fim", que antes não oferecia nada.
+ */
+export async function gerarCardFim(
+  devocao: string, aves: number, streak: number,
+): Promise<Blob | null> {
+  const L = 1080, A = 1350;
+  const c = document.createElement("canvas");
+  c.width = L; c.height = A;
+  const x = c.getContext("2d");
+  if (!x) return null;
+
+  const g = x.createLinearGradient(0, 0, 0, A);
+  g.addColorStop(0, "#141922"); g.addColorStop(1, "#0b0e13");
+  x.fillStyle = g; x.fillRect(0, 0, L, A);
+
+  x.textAlign = "center"; x.textBaseline = "middle";
+
+  x.fillStyle = "#8b94a5"; x.font = "400 30px system-ui, sans-serif";
+  x.fillText("rezei agora", L / 2, 150);
+
+  // nome da devoção, quebrado em até duas linhas
+  x.fillStyle = "#eef1f6";
+  const titulo = devocao.length > 26 ? 50 : 62;
+  x.font = `600 ${titulo}px Georgia, serif`;
+  const palavras = devocao.split(" ");
+  const linhas: string[] = [];
+  let atual = "";
+  for (const p of palavras) {
+    const teste = atual ? `${atual} ${p}` : p;
+    if (x.measureText(teste).width > L - 160 && atual) { linhas.push(atual); atual = p; }
+    else atual = teste;
+  }
+  if (atual) linhas.push(atual);
+  linhas.slice(0, 2).forEach((l, k) => x.fillText(l, L / 2, 232 + k * 72));
+
+  // cruz simples de contas
+  const cy = linhas.length > 1 ? 560 : 520;
+  x.fillStyle = "#d9b26a";
+  for (let k = -2; k <= 2; k++) {
+    x.beginPath(); x.arc(L / 2, cy + k * 34, 8, 0, Math.PI * 2); x.fill();
+  }
+  for (let k = -2; k <= 2; k++) {
+    if (k === 0) continue;
+    x.beginPath(); x.arc(L / 2 + k * 34, cy - 34, 8, 0, Math.PI * 2); x.fill();
+  }
+
+  if (aves > 0) {
+    x.fillStyle = "#d9b26a"; x.font = "700 180px Georgia, serif";
+    x.fillText(String(aves), L / 2, 790);
+    x.fillStyle = "#8b94a5"; x.font = "400 34px Georgia, serif";
+    x.fillText(aves === 1 ? "Ave-Maria" : "Ave-Marias", L / 2, 900);
+  } else {
+    x.fillStyle = "#d9b26a"; x.font = "600 54px Georgia, serif";
+    x.fillText("Amém", L / 2, 820);
+  }
+
+  if (streak > 1) {
+    x.fillStyle = "#6f7b8d"; x.font = "400 30px system-ui, sans-serif";
+    x.fillText(`${streak} dias seguidos`, L / 2, 1000);
+  }
+
+  x.fillStyle = "#6f7b8d"; x.font = "400 27px system-ui, sans-serif";
+  x.fillText("Vem rezar comigo", L / 2, 1180);
+  x.fillStyle = "#d9b26a"; x.font = "500 25px system-ui, sans-serif";
+  x.fillText(location.host, L / 2, 1232);
+
+  return new Promise((res) => c.toBlob((b) => res(b), "image/png", 0.92));
+}
+
+export async function compartilharFim(
+  devocao: string, aves: number, streak: number,
+): Promise<"compartilhado" | "baixado" | "erro"> {
+  const b = await gerarCardFim(devocao, aves, streak);
+  if (!b) return "erro";
+  const arq = new File([b], "reza-diaria.png", { type: "image/png" });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  const texto = aves > 0
+    ? `Acabei de rezar ${devocao} — ${aves} Ave-Marias. Vem comigo!`
+    : `Acabei de rezar ${devocao}. Vem comigo!`;
+  if (nav.share && nav.canShare?.({ files: [arq] })) {
+    try { await nav.share({ files: [arq], title: "Reza Diária", text: texto }); return "compartilhado"; }
+    catch { /* cancelou: cai para o download */ }
+  }
+  try {
+    const u = URL.createObjectURL(b);
+    const a = document.createElement("a");
+    a.href = u; a.download = "reza-diaria.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+    return "baixado";
+  } catch { return "erro"; }
+}

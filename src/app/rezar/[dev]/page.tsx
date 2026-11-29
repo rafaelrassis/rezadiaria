@@ -5,7 +5,8 @@ import { M, O, conjuntoDeHoje, Conjunto, NOVENAS } from "@/lib/oracoes";
 import { diaDoAdvento, diaNovenaNatal } from "@/lib/tempos";
 import { sortearIntencao, denunciarIntencao, IntencaoPublica } from "@/lib/grupoClient";
 import { Devocao, Passo, montar, nomeDevocao, partes } from "@/lib/passos";
-import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, Cfg } from "@/lib/store";
+import { getCfg, setCfg, getIntencoes, getPos, setPos, marcarHoje, avancarNovena, getNovena, mostraCorrente, getHist, streak, Cfg } from "@/lib/store";
+import { compartilharFim } from "@/lib/card";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useReprodutor } from "@/hooks/useAudio";
 import Sheet from "@/components/Sheet";
@@ -54,6 +55,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const diaNov = useRef(1);
   const diaSaz = useRef(1);
   const [corrente, setCorrente] = useState<IntencaoPublica | null>(null);
+  const [fim, setFim] = useState<{ aves: number; dias: number } | null>(null);
+  const [compart, setCompart] = useState("");
   const [denunciada, setDenunciada] = useState(false);
   const buscouCorrente = useRef(false);
 
@@ -130,6 +133,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
       marcarHoje(dev, aves);
       if (dev === "novena") avancarNovena(novenaSlug);
       cancelar();
+      // os números do card saem daqui, depois de marcarHoje contar o dia de hoje
+      setFim({ aves, dias: streak(getHist()) });
     }
   }, [i, p, dev, conj, novenaSlug, cancelar]);
 
@@ -140,12 +145,14 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     return () => clearInterval(t);
   }, [sala, p, i, passos.length]);
 
+  const podeCorrente = mostraCorrente(cfg);
+
   useEffect(() => {
-    if (!cfg.corrente || buscouCorrente.current) return;
+    if (!podeCorrente || buscouCorrente.current) return;
     if (dev !== "terco" || !p || p.dez !== 3) return;
     buscouCorrente.current = true;
     sortearIntencao().then(setCorrente).catch(() => {});
-  }, [cfg.corrente, dev, p]);
+  }, [podeCorrente, dev, p]);
 
   const avancar = useCallback(() => {
     setI((v) => (v >= passosRef.current.length - 1 ? v : v + 1));
@@ -226,7 +233,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div className="medit">{p.med}</div>
         )}
         {intencao && <div className="intencao">por {intencao}</div>}
-        {corrente && p.dez === 3 && (
+        {corrente && podeCorrente && p.dez === 3 && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14 }}>
             <div className="intencao" style={{ borderStyle: "dashed", marginTop: 0 }}>
               alguém pediu: {corrente.texto}
@@ -263,6 +270,23 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           )
         )}
         {texto && <div className="texto" dangerouslySetInnerHTML={{ __html: texto }} />}
+        {p.x === "fim" && fim && (
+          <div style={{ marginTop: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+            <button
+              className="bt ativo"
+              style={{ flex: "none", padding: "11px 20px" }}
+              onClick={async (e) => {
+                e.stopPropagation();
+                const r = await compartilharFim(nomeDevocao(dev, conj, novenaSlug), fim.aves, fim.dias);
+                setCompart(r === "baixado" ? "Imagem salva" : r === "erro" ? "Não deu" : "");
+                setTimeout(() => setCompart(""), 2500);
+              }}
+            >
+              ⤴ Compartilhar esta reza
+            </button>
+            {compart && <div className="toque">{compart}</div>}
+          </div>
+        )}
         <div className="toque">
           {p.x === "fim"
             ? ""
@@ -307,6 +331,12 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div>Modo família<small>letra grande, para a TV ou em voz alta</small></div>
           <Switch on={cfg.familia} onToggle={() => salvar({ familia: !cfg.familia })} />
         </div>
+        {cfg.familia && cfg.corrente && (
+          <div className="row">
+            <div>Pedido de estranhos<small>no modo família fica escondido, a menos que você queira</small></div>
+            <Switch on={cfg.correnteFamilia} onToggle={() => salvar({ correnteFamilia: !cfg.correnteFamilia })} />
+          </div>
+        )}
         <div className="row">
           <div>Mostrar o rosário<small>desenho das contas em vez das bolinhas</small></div>
           <Switch on={cfg.rosario} onToggle={() => salvar({ rosario: !cfg.rosario })} />

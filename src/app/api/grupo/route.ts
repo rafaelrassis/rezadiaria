@@ -1,23 +1,50 @@
 import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
+import { hashDaChave, novaChaveDaSala } from "@/lib/salaChave";
+import { moderar } from "@/lib/moderacao";
 
 const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem I, O, 0, 1
 const gerar = () => Array.from({ length: 5 }, () => LETRAS[Math.floor(Math.random() * LETRAS.length)]).join("");
 
+/** Código escolhido pela paróquia: 4 a 12 letras/números, sem acento. */
+const CODIGO_FIXO_RE = /^[A-Z0-9]{4,12}$/;
+
 export async function POST(req: Request) {
   if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
-  let nome = "", intencao = "";
+  let nome = "", intencao = "", fixa = false, pedido = "";
   try {
-    const b = (await req.json()) as { nome?: string; intencao?: string };
+    const b = (await req.json()) as { nome?: string; intencao?: string; fixa?: boolean; codigo?: string };
     nome = (b.nome ?? "").slice(0, 60);
     intencao = (b.intencao ?? "").slice(0, 140);
+    fixa = b.fixa === true;
+    pedido = (b.codigo ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   } catch {}
+
+  // a intenção vai para a tela de estranhos, então passa pelo mesmo filtro
+  if (intencao) {
+    const v = moderar(intencao);
+    if (!v.ok) return NextResponse.json({ erro: "recusado", motivo: v.motivo }, { status: 422 });
+  }
+
+  if (fixa) {
+    if (!CODIGO_FIXO_RE.test(pedido))
+      return NextResponse.json({ erro: "codigo_invalido" }, { status: 422 });
+    const existe = await db().sala.findUnique({ where: { codigo: pedido } });
+    if (existe) return NextResponse.json({ erro: "codigo_em_uso" }, { status: 409 });
+
+    const chave = novaChaveDaSala();
+    const s = await db().sala.create({
+      data: { codigo: pedido, nome: nome || null, intencao: intencao || null, fixa: true, chave: hashDaChave(chave) },
+    });
+    // a chave aparece uma única vez: só o hash fica guardado
+    return NextResponse.json({ codigo: s.codigo, fixa: true, chave });
+  }
 
   for (let t = 0; t < 6; t++) {
     const codigo = gerar();
     try {
       const s = await db().sala.create({ data: { codigo, nome: nome || null, intencao: intencao || null } });
-      return NextResponse.json({ codigo: s.codigo });
+      return NextResponse.json({ codigo: s.codigo, fixa: false });
     } catch { /* colisão: tenta outro código */ }
   }
   return NextResponse.json({ erro: "codigo" }, { status: 500 });

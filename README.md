@@ -37,11 +37,13 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Terço das crianças** (uma dezena, linguagem simples) | não |
 | **Seletor de voz** — voz do aparelho ou pastas de MP3 gravados | não |
 | **Card de streak** compartilhável (PNG gerado no canvas) | não |
+| **Card no fim de cada reza** — devoção, Ave-Marias e sequência | não |
 | **Retrospecto do Advento** em 24/12, com card das quatro velas | não |
 | Evangelho do dia | não (API pública) |
 | **Corrente de intenções** — pedido anônimo rezado por outra pessoa, com filtro e denúncia | sim |
 | **Lembrete diário por notificação** | sim |
-| **Rezar em grupo** (sala por código, quem está rezando agora) | sim |
+| **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
+| **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
 
 Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
 
@@ -83,6 +85,9 @@ Com o Actions ligado, você pode remover o bloco `crons` do `vercel.json`.
 ```
 src/lib/oracoes.ts    textos das orações, mistérios, meditações, novenas
 src/lib/tempos.ts     calendário litúrgico (Páscoa, Advento, Quaresma) — testado
+src/lib/sala.ts       estado público da sala, compartilhado por GET, SSE e PATCH
+src/lib/salaChave.ts  chave da sala fixa (sha256 + timingSafeEqual)
+src/lib/__tests__/    69 testes (vitest): filtro de moderação e calendário
 src/lib/advento.ts    26 dias do Advento + velas da coroa
 src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
 src/lib/exame.ts      exame de consciência e orações da noite
@@ -95,7 +100,8 @@ src/lib/store.ts      localStorage (streak, intenções, config, posição)
 src/hooks/useAudio.ts reprodutor dueto com speechSynthesis
 src/hooks/useWakeLock.ts
 src/app/rezar/[dev]/  tela de oração
-src/app/grupo/        salas
+src/app/grupo/        salas (comuns e fixas de paróquia)
+scripts/gravar-vozes.mjs  gera os MP3 de uma voz com TTS local
 src/app/api/          liturgia, push, cron, grupo
 public/sw.js          service worker (offline + push)
 ```
@@ -138,6 +144,15 @@ rezadas e o próximo marco: 7, 30, 54 (a novena de 54 dias), 100 e 365 dias
 seguidos; 1.000, 5.000, 10.000 e 54.000 Ave-Marias. Guarda as últimas 2.000
 linhas, o bastante para anos.
 
+## A corrente e o modo família
+
+O modo família põe a tela na TV, com letra enorme, e muitas vezes é a criança que lê em
+voz alta. O pedido de um estranho não entra aí por padrão: com `familia` ligado a corrente
+fica escondida, a menos que a pessoa ligue **"Mostrar no modo família"** em Ajustes. A
+regra mora num lugar só, `mostraCorrente(cfg)` em `src/lib/store.ts`, usada pela busca e
+pela renderização — ligar o modo família no meio da reza esconde o pedido que já tinha
+sido sorteado. As intenções por dezena, que são da própria pessoa, continuam aparecendo.
+
 ## Moderação da corrente de intenções
 
 O texto de um estranho aparece na tela de quem está rezando, inclusive de
@@ -154,9 +169,15 @@ crianças no modo família, então o pedido passa por três camadas:
    por pessoa; com três, o pedido sai de circulação sozinho. Um pedido com
    `revisada = true` (conferido por um humano) não cai por denúncia.
 
-19 testes cobrem o filtro, entre eles 8 pedidos legítimos que **precisam
-passar** — um filtro que recusa "pela saúde da minha mãe" é pior que não ter
-filtro.
+`npm test` cobre o filtro com 32 testes, entre eles **10 pedidos legítimos que precisam
+passar** — um filtro que recusa "pela saúde da minha mãe" é pior que não ter filtro.
+
+Foi esse teste que pegou um bug real: o termo bloqueado `cu` era comparado por
+prefixo (`plano.includes(" cu")`), então **"pela cura da minha mãe" e "pelo cuidado dos
+meus filhos" eram recusados**. Agora termo de uma palavra bate por palavra inteira e
+termo com espaço bate por trecho. No mesmo passo, `conta` e `banco` saíram do filtro de
+dinheiro (recusavam "pela conta do hospital"); ficaram `conta bancária` e `agência
+bancária`.
 
 ### Tela de moderação
 
@@ -212,15 +233,27 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
 
 - **Áudio**: por padrão usa a voz do aparelho (`speechSynthesis`). No Android soa bem;
   no iOS a voz pt-BR é mais pobre. Para voz real, basta colocar MP3 em `public/audio/`
-  com os nomes listados em `public/audio/README.md` — o app passa a usar o arquivo
+  com os nomes listados em `public/audio/LEIAME.md` — o app passa a usar o arquivo
   sozinho e volta ao TTS no que faltar. Gravar só `ave-guia.mp3` e `pai-guia.mp3`
   já cobre quase todo o terço.
+
+  Para não gravar os 19 arquivos na mão, `npm run vozes -- --voz=familia` sintetiza todos
+  a partir dos próprios textos de `oracoes.ts` com um TTS **local** (piper, espeak-ng ou
+  `say` no macOS) e grava em `public/audio/familia/`. Use `--simular` para ver o plano sem
+  gerar nada. Gerar no build da Vercel não é opção: lá não há TTS instalado nem rede
+  liberada para baixar um. O resultado é sintético — serve de ponto de partida, não
+  substitui gravar de verdade.
 - **Fontes**: carregadas via `<link>` do Google Fonts em vez de `next/font`, para o
   build não depender de rede. Para offline perfeito, faça self-host com `next/font/local`.
 - **Prisma lazy**: o client é criado sob demanda (`db()`), nunca na carga do módulo,
   para que um deploy sem banco não derrube o app.
-- **Grupo**: presença anônima (id aleatório no aparelho), janela de 60s, polling de 10s.
-  Sem contas, sem nomes. Para muita gente ao mesmo tempo, trocar o polling por SSE.
+- **Grupo**: presença anônima (id aleatório no aparelho), janela de 60s. A tela da sala
+  acompanha por **SSE** (`/api/grupo/[codigo]/eventos`): o servidor confere o banco a cada
+  2s e só manda evento quando algo muda. O plano Hobby corta a função em 60s, então o
+  stream se encerra sozinho aos 50s e o `EventSource` reconecta — 1 requisição por minuto
+  em vez de 6, com atualização em ~2s em vez de 10s. Depois de duas falhas seguidas o
+  cliente cai para o polling de 10s de antes, então navegador sem `EventSource` ou proxy
+  que corta o stream continuam funcionando.
 - **Evangelho do dia**: vem de uma API pública de liturgia e mostra apenas um trecho
   curto com a referência, em cache de 1h.
 - `npm audit` acusa 4 vulnerabilidades **high** em dependências do CLI do Prisma
@@ -229,8 +262,10 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
 
 ## Próximos passos sugeridos
 
-1. Gravar os MP3 de `public/audio/` (maior ganho de todos — a estrutura já está pronta)
+1. Gravar os MP3 de `public/audio/` com voz de verdade (maior ganho de todos — a
+   estrutura e o `npm run vozes` já estão prontos)
 2. Terço cantado (Ave Maria entre as dezenas)
 3. Ofício de Nossa Senhora
-4. Corrente de intenções: pedir oração anônima, outros rezam por você
-5. SSE no lugar do polling nas salas
+4. Trocar o laço de 2s do SSE por `LISTEN/NOTIFY` do Postgres, para a sala não consultar
+   o banco quando ninguém mudou nada
+5. Expirar presenças antigas num cron, para a tabela `Presenca` não crescer para sempre

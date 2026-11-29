@@ -291,6 +291,19 @@ export default function Menu() {
           <div>Corrente de intenções<small>mostrar o pedido de um estranho na 3ª dezena</small></div>
           <Switch on={cfg.corrente} onToggle={() => salvar({ corrente: !cfg.corrente })} />
         </div>
+        {cfg.corrente && (
+          <>
+            <div className="row">
+              <div>Mostrar no modo família<small>o pedido de um estranho vai para a TV e para a criança ler</small></div>
+              <Switch on={cfg.correnteFamilia} onToggle={() => salvar({ correnteFamilia: !cfg.correnteFamilia })} />
+            </div>
+            {!cfg.correnteFamilia && (
+              <div className="nota" style={{ marginTop: -4 }}>
+                Com o modo família ligado, o pedido de estranhos fica escondido. Suas intenções por dezena continuam aparecendo.
+              </div>
+            )}
+          </>
+        )}
         <Notificacao cfg={cfg} salvar={salvar} />
         <div className="nota">A tela fica acesa enquanto você reza. O áudio usa a voz do próprio aparelho.</div>
       </Sheet>

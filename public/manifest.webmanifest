@@ -16,7 +16,33 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Rezar o terço de hoje", "url": "/rezar/terco" },
-    { "name": "Terço da Misericórdia", "url": "/rezar/misericordia" }
+    {
+      "name": "Rezar o terço de hoje",
+      "short_name": "Terço",
+      "description": "Os mistérios do dia, já escolhidos",
+      "url": "/rezar/terco",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Continuar de onde parei",
+      "short_name": "Continuar",
+      "description": "Volta na oração exatamente onde você saiu",
+      "url": "/rezar/terco?retomar=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Terço da Misericórdia",
+      "short_name": "Misericórdia",
+      "description": "Coroinha da Divina Misericórdia",
+      "url": "/rezar/misericordia",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Oração da Noite",
+      "short_name": "Noite",
+      "description": "Exame de consciência antes de dormir",
+      "url": "/rezar/noite",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

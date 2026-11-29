@@ -22,12 +22,19 @@ export type Cfg = {
   /** "escuro" (padrão) ou "claro", para rezar no sol */
   tema: string;
   voz: string; corrente: boolean; rosario: boolean; arrastar: boolean; tato: boolean; clique: boolean;
+  /**
+   * Opt-in para o pedido de um estranho continuar aparecendo com o modo
+   * família ligado. Desligado de propósito: no modo família a tela costuma
+   * estar na TV, com criança lendo em voz alta.
+   */
+  correnteFamilia: boolean;
 };
 export const cfgPadrao: Cfg = {
   ler: false, audio: false, dueto: true, vel: 0.92,
   familia: false, contas: false, hora: "20:00", notif: false,
   fonte: 0, tema: "escuro",
   voz: "sistema", corrente: true, rosario: true, arrastar: true, tato: true, clique: false,
+  correnteFamilia: false,
 };
 
 export const getCfg = (): Cfg => {
@@ -101,3 +108,9 @@ export const avancarNovena = (slug: string) => {
   const n = getNovena(slug), hoje = diaStr();
   if (n.ultimo !== hoje) s(`terco_nv_${slug}`, { dia: Math.min(n.dia + 1, 9), ultimo: hoje });
 };
+
+/**
+ * A corrente só entra na tela se a pessoa quis — e, no modo família, só com
+ * o opt-in explícito, porque aí o texto de um estranho vai para a TV.
+ */
+export const mostraCorrente = (c: Cfg) => c.corrente && (!c.familia || c.correnteFamilia);

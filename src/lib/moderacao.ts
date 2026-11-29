@@ -12,7 +12,7 @@ const URL_RE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|br|io|me|co)\b)/i;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const TELEFONE_RE = /(\(?\d{2}\)?\s?)?9?\d{4}[-\s.]?\d{4}/;
 const DOC_RE = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{5}-?\d{3}/; // CPF, CEP
-const PIX_RE = /\b(pix|chave pix|doa[çc][ãa]o|dep[óo]sito|transfer[êe]ncia|banco|ag[êe]ncia|conta)\b/i;
+const PIX_RE = /\b(pix|chave pix|doa[çc][ãa]o|dep[óo]sito|transfer[êe]ncia|ag[êe]ncia banc[áa]ria|conta banc[áa]ria)\b/i;
 const REPETE_RE = /(.)\1{5,}/;
 
 /** Termos recusados. Lista curta e grosseira de propósito: o resto fica para a denúncia. */
@@ -43,11 +43,14 @@ export function moderar(textoBruto: string): Veredito {
     return { ok: false, motivo: "Escreva sem ser tudo em maiúsculas." };
 
   const plano = ` ${semAcento(texto).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ")} `;
+  const palavras = new Set(plano.trim().split(" "));
   for (const termo of BLOQUEADOS) {
     const t = semAcento(termo).trim();
-    if (plano.includes(` ${t} `) || plano.includes(` ${t}`)) {
-      return { ok: false, motivo: "Esse pedido tem palavras que não cabem aqui." };
-    }
+    if (!t) continue;
+    // Palavra inteira, nunca prefixo: ` cu` casava com "cura" e "cuidado",
+    // e um filtro que recusa "pela cura da minha mãe" é pior que não ter filtro.
+    const bate = t.includes(" ") ? plano.includes(` ${t} `) : palavras.has(t);
+    if (bate) return { ok: false, motivo: "Esse pedido tem palavras que não cabem aqui." };
   }
 
   // precisa parecer um pedido, não um amontoado de caracteres

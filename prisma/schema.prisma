@@ -29,6 +29,11 @@ model Sala {
   nome      String?
   intencao  String?
   criadaEm  DateTime    @default(now())
+  /// Sala permanente de paróquia: código escolhido e intenção trocada todo dia
+  fixa      Boolean     @default(false)
+  /// sha256 da chave de edição da sala fixa; null nas salas comuns
+  chave     String?
+  atualizadaEm DateTime?
   presencas Presenca[]
 }
 

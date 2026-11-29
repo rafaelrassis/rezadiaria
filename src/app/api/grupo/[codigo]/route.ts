@@ -1,27 +1,14 @@
 import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
-
-const JANELA = 60_000; // presente = visto nos últimos 60s
+import { estadoSala } from "@/lib/sala";
+import { chaveDaSalaConfere } from "@/lib/salaChave";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ codigo: string }> }) {
   if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
   const { codigo } = await ctx.params;
-  const sala = await db().sala.findUnique({
-    where: { codigo: codigo.toUpperCase() },
-    include: { presencas: { where: { vistoEm: { gte: new Date(Date.now() - JANELA) } } } },
-  });
-  if (!sala) return NextResponse.json({ erro: "nao_encontrada" }, { status: 404 });
-
-  type Pres = { passo: number; total: number };
-  const p: Pres[] = sala.presencas;
-  const progresso = p.length ? p.reduce((a: number, x: Pres) => a + x.passo / Math.max(x.total, 1), 0) / p.length : 0;
-  // estimativa de Ave-Marias rezadas pelo grupo nesta sessão
-  const avemarias = p.reduce((a: number, x: Pres) => a + Math.round((x.passo / Math.max(x.total, 1)) * 53), 0);
-
-  return NextResponse.json({
-    codigo: sala.codigo, nome: sala.nome, intencao: sala.intencao,
-    rezando: p.length, avemarias, progresso: Math.round(progresso * 100),
-  });
+  const e = await estadoSala(codigo);
+  if (!e) return NextResponse.json({ erro: "nao_encontrada" }, { status: 404 });
+  return NextResponse.json(e);
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ codigo: string }> }) {
@@ -44,4 +31,35 @@ export async function POST(req: Request, ctx: { params: Promise<{ codigo: string
     create: { salaId: sala.id, anon, passo, total },
   });
   return NextResponse.json({ ok: true });
+}
+
+/** Troca a intenção do dia de uma sala fixa (paróquia). Pede a chave. */
+export async function PATCH(req: Request, ctx: { params: Promise<{ codigo: string }> }) {
+  if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
+  const { codigo } = await ctx.params;
+  const sala = await db().sala.findUnique({ where: { codigo: codigo.toUpperCase() } });
+  if (!sala) return NextResponse.json({ erro: "nao_encontrada" }, { status: 404 });
+
+  const chave = req.headers.get("x-sala-chave");
+  if (!chaveDaSalaConfere(chave, sala.chave)) {
+    return NextResponse.json({ erro: "chave" }, { status: 401 });
+  }
+
+  let nome: string | undefined, intencao: string | undefined;
+  try {
+    const b = (await req.json()) as { nome?: string; intencao?: string };
+    if (typeof b.nome === "string") nome = b.nome.slice(0, 60);
+    if (typeof b.intencao === "string") intencao = b.intencao.slice(0, 140);
+  } catch {}
+
+  await db().sala.update({
+    where: { id: sala.id },
+    data: {
+      ...(nome !== undefined ? { nome: nome || null } : {}),
+      ...(intencao !== undefined ? { intencao: intencao || null } : {}),
+      atualizadaEm: new Date(),
+    },
+  });
+  const e = await estadoSala(codigo);
+  return NextResponse.json(e);
 }
