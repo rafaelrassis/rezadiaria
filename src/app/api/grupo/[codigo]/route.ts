@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
 import { estadoSala } from "@/lib/sala";
 import { chaveDaSalaConfere } from "@/lib/salaChave";
+import { avisarSala } from "@/lib/escuta";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ codigo: string }> }) {
   if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
@@ -30,6 +31,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ codigo: string
     update: { passo, total, vistoEm: new Date() },
     create: { salaId: sala.id, anon, passo, total },
   });
+  await avisarSala(sala.codigo);
   return NextResponse.json({ ok: true });
 }
 
@@ -60,6 +62,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ codigo: strin
       atualizadaEm: new Date(),
     },
   });
+  await avisarSala(sala.codigo);
   const e = await estadoSala(codigo);
   return NextResponse.json(e);
 }

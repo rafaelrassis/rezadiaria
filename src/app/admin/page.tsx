@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 type Item = { id: string; texto: string; denuncias: number; rezada: number; ativa: boolean; revisada: boolean; criadaEm: string };
 type Stats = { intencoes: number; denunciadas: number; removidas: number; inscricoes: number; salas: number; rezandoAgora: number };
 type Filtro = "denunciadas" | "ativas" | "removidas" | "todas";
+type SalaFixa = { codigo: string; nome: string | null; intencao: string | null; atualizadaEm: string | null };
 
 const CHAVE = "terco_admin_key";
 
@@ -15,6 +16,8 @@ export default function Admin() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("denunciadas");
   const [carregando, setCarregando] = useState(false);
+  const [salas, setSalas] = useState<SalaFixa[]>([]);
+  const [novaChave, setNovaChave] = useState<{ codigo: string; chave: string } | null>(null);
 
   useEffect(() => {
     try { const k = sessionStorage.getItem(CHAVE); if (k) { setKey(k); setEntrou(true); } } catch {}
@@ -24,10 +27,12 @@ export default function Admin() {
     setCarregando(true); setErro("");
     try {
       const h = { "x-admin-key": k };
-      const [ri, rs] = await Promise.all([
+      const [ri, rs, rsa] = await Promise.all([
         fetch(`/api/admin/intencoes?filtro=${fl}`, { headers: h, cache: "no-store" }),
         fetch("/api/admin/stats", { headers: h, cache: "no-store" }),
+        fetch("/api/admin/salas", { headers: h, cache: "no-store" }),
       ]);
+      if (rsa.ok) setSalas(((await rsa.json()) as { salas: SalaFixa[] }).salas ?? []);
       if (ri.status === 401) { setErro("Chave incorreta."); setEntrou(false); try { sessionStorage.removeItem(CHAVE); } catch {} return; }
       if (ri.status === 503) { setErro("Servidor sem ADMIN_SECRET ou sem banco configurado."); return; }
       setItens(((await ri.json()) as { itens: Item[] }).itens ?? []);
@@ -39,6 +44,17 @@ export default function Admin() {
   }, []);
 
   useEffect(() => { if (entrou && key) carregar(key, filtro); }, [entrou, key, filtro, carregar]);
+
+  const rotacionar = async (codigo: string) => {
+    if (!confirm(`Gerar uma chave nova para a sala ${codigo}? A chave atual para de valer na hora.`)) return;
+    const r = await fetch("/api/admin/salas", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-admin-key": key },
+      body: JSON.stringify({ codigo }),
+    });
+    if (!r.ok) { setErro("Não deu para gerar a chave."); return; }
+    setNovaChave((await r.json()) as { codigo: string; chave: string });
+  };
 
   const agir = async (id: string, acao: "aprovar" | "remover" | "restaurar") => {
     await fetch("/api/admin/intencoes", {
@@ -92,7 +108,37 @@ export default function Admin() {
         </div>
       )}
 
-      <div className="vel" style={{ margin: "14px 0 10px", flexWrap: "wrap" }}>
+      {!!salas.length && (
+        <>
+          <div className="sect">Salas fixas de paróquia</div>
+          {novaChave && (
+            <div className="lit" style={{ borderColor: "var(--gold)" }}>
+              <h4>Chave nova de {novaChave.codigo}</h4>
+              <p style={{ wordBreak: "break-all", fontFamily: "monospace" }}>{novaChave.chave}</p>
+              <div className="ref">Aparece só agora. Mande para o responsável e feche. A anterior já não vale.</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <button className="bt ativo" onClick={() => navigator.clipboard?.writeText(novaChave.chave).catch(() => {})}>Copiar</button>
+                <button className="bt" onClick={() => setNovaChave(null)}>Fechar</button>
+              </div>
+            </div>
+          )}
+          {salas.map((sl) => (
+            <div className="lit" key={sl.codigo}>
+              <p style={{ fontSize: 17 }}>{sl.nome || "(sem nome)"} · <span style={{ color: "var(--gold)" }}>{sl.codigo}</span></p>
+              <div className="ref">
+                {sl.intencao ? `"${sl.intencao}"` : "sem intenção do dia"}
+                {sl.atualizadaEm ? ` · trocada em ${new Date(sl.atualizadaEm).toLocaleDateString("pt-BR")}` : ""}
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <button className="bt" onClick={() => rotacionar(sl.codigo)}>Gerar chave nova</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className="sect">Corrente de intenções</div>
+      <div className="vel" style={{ margin: "4px 0 10px", flexWrap: "wrap" }}>
         {(["denunciadas", "ativas", "removidas", "todas"] as Filtro[]).map((fl) => (
           <button key={fl} className={filtro === fl ? "on" : ""} onClick={() => setFiltro(fl)}>{fl}</button>
         ))}

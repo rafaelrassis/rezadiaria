@@ -87,7 +87,9 @@ src/lib/oracoes.ts    textos das orações, mistérios, meditações, novenas
 src/lib/tempos.ts     calendário litúrgico (Páscoa, Advento, Quaresma) — testado
 src/lib/sala.ts       estado público da sala, compartilhado por GET, SSE e PATCH
 src/lib/salaChave.ts  chave da sala fixa (sha256 + timingSafeEqual)
-src/lib/__tests__/    69 testes (vitest): filtro de moderação e calendário
+src/lib/escuta.ts     pg_notify e a escolha da URL que aceita LISTEN
+src/lib/limpeza.ts    faxina de presenças e pedidos vencidos
+src/lib/__tests__/    75 testes (vitest): moderação, calendário e URL de escuta
 src/lib/advento.ts    26 dias do Advento + velas da coroa
 src/lib/sazonais.ts   Novena de Natal, Via Sacra, Mês de Maria, Finados
 src/lib/exame.ts      exame de consciência e orações da noite
@@ -153,6 +155,34 @@ regra mora num lugar só, `mostraCorrente(cfg)` em `src/lib/store.ts`, usada pel
 pela renderização — ligar o modo família no meio da reza esconde o pedido que já tinha
 sido sorteado. As intenções por dezena, que são da própria pessoa, continuam aparecendo.
 
+## Como a sala fica em tempo real
+
+Cada escrita na sala (ping de quem reza, troca da intenção) dispara um `pg_notify`, e o
+stream de eventos fica em `LISTEN` numa conexão direta. A tela muda no instante do ping,
+sem ninguém consultar o banco à toa.
+
+Três detalhes que decidem se isso funciona:
+
+1. **O pooler não aceita `LISTEN`.** O PgBouncer do Neon roda em transaction mode. Por
+   isso `urlParaEscuta()` só devolve `DATABASE_URL_UNPOOLED` / `DIRECT_URL`, ou uma
+   `DATABASE_URL` que não seja de pooler. Sem nenhuma delas, o SSE volta ao laço de 2s —
+   o recurso degrada, não quebra. `NOTIFY` continua saindo pelo pooler normalmente,
+   porque vai dentro da transação que já estava sendo escrita.
+2. **Presença expira pelo relógio.** Quando alguém fecha o app, ninguém escreve nada e
+   nenhum `NOTIFY` sai, mas o número de pessoas rezando muda assim que passam os 60s.
+   Por isso o laço continua existindo, só que a cada 15s em vez de 2s.
+3. **Sala cheia manda aviso demais.** Dez pessoas rezando são dez pings por ciclo. Cada
+   aviso vira no máximo uma leitura a cada 1,5s (`DEBOUNCE`), então o teto é o mesmo do
+   laço antigo e o caso comum — sala parada — custa quase nada.
+
+## Faxina
+
+`Presenca` ganha uma linha por pessoa por sala e nada apagava nada. A limpeza roda junto
+do cron do lembrete, antes da checagem do VAPID (para rodar mesmo num deploy sem push):
+apaga presença vista há mais de 1 dia (a janela é de 60s) e pedido com mais de 90 dias (a
+corrente só sorteia os últimos 30). As denúncias saem junto, por `onDelete: Cascade`.
+Para disparar na mão: `GET /api/cron/limpar` com o mesmo `CRON_SECRET`.
+
 ## Moderação da corrente de intenções
 
 O texto de um estranho aparece na tela de quem está rezando, inclusive de
@@ -186,6 +216,11 @@ bancária`.
 - **Aprovar** — volta a circular e fica imune a novas denúncias (`revisada`)
 - **Remover** — sai de circulação
 - **Restaurar** — volta a circular e zera as denúncias
+
+Lista também as **salas fixas de paróquia**, com a intenção do dia e quando foi trocada.
+Como só o hash da chave fica guardado, perder a chave não tem volta pelo caminho normal —
+o botão **"Gerar chave nova"** é a única recuperação. A chave nova aparece uma vez só e a
+anterior para de valer na mesma hora.
 
 Mostra também os números do momento: pedidos ativos, denunciados sem revisar,
 aparelhos com lembrete ligado, salas criadas e quantas pessoas estão rezando
@@ -248,12 +283,11 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
 - **Prisma lazy**: o client é criado sob demanda (`db()`), nunca na carga do módulo,
   para que um deploy sem banco não derrube o app.
 - **Grupo**: presença anônima (id aleatório no aparelho), janela de 60s. A tela da sala
-  acompanha por **SSE** (`/api/grupo/[codigo]/eventos`): o servidor confere o banco a cada
-  2s e só manda evento quando algo muda. O plano Hobby corta a função em 60s, então o
-  stream se encerra sozinho aos 50s e o `EventSource` reconecta — 1 requisição por minuto
-  em vez de 6, com atualização em ~2s em vez de 10s. Depois de duas falhas seguidas o
-  cliente cai para o polling de 10s de antes, então navegador sem `EventSource` ou proxy
-  que corta o stream continuam funcionando.
+  acompanha por **SSE** (`/api/grupo/[codigo]/eventos`). O plano Hobby corta a função em
+  60s, então o stream se encerra sozinho aos 50s e o `EventSource` reconecta — 1 requisição
+  por minuto em vez de 6. Depois de duas falhas seguidas o cliente cai para o polling de
+  10s de antes, então navegador sem `EventSource` ou proxy que corta o stream continuam
+  funcionando.
 - **Evangelho do dia**: vem de uma API pública de liturgia e mostra apenas um trecho
   curto com a referência, em cache de 1h.
 - `npm audit` acusa 4 vulnerabilidades **high** em dependências do CLI do Prisma
@@ -266,6 +300,6 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
    estrutura e o `npm run vozes` já estão prontos)
 2. Terço cantado (Ave Maria entre as dezenas)
 3. Ofício de Nossa Senhora
-4. Trocar o laço de 2s do SSE por `LISTEN/NOTIFY` do Postgres, para a sala não consultar
-   o banco quando ninguém mudou nada
-5. Expirar presenças antigas num cron, para a tabela `Presenca` não crescer para sempre
+4. Versionar o schema com `prisma migrate` — hoje é `db:push`, sem histórico
+5. Trocar o polling de presença por uma saída explícita (`beforeunload`), para o número
+   de pessoas cair na hora em vez de esperar a janela de 60s

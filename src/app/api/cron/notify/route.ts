@@ -5,6 +5,7 @@ import { M, PORDIA } from "@/lib/oracoes";
 import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
 import { VELAS, diaAdventoDe } from "@/lib/advento";
 import { NOVENA_NATAL } from "@/lib/sazonais";
+import { limpar } from "@/lib/limpeza";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,13 @@ export async function GET(req: Request) {
     return NextResponse.json({ erro: "nao_autorizado" }, { status: 401 });
 
   if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
+
+  // antes do VAPID de propósito: a faxina precisa rodar mesmo num deploy
+  // sem push configurado, senão a tabela Presenca cresce para sempre
+  const limpeza = await limpar().catch(() => ({ presencas: 0, intencoes: 0 }));
+
   const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv) return NextResponse.json({ erro: "sem_vapid" }, { status: 503 });
+  if (!pub || !priv) return NextResponse.json({ erro: "sem_vapid", limpeza }, { status: 503 });
 
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:contato@example.com", pub, priv);
 
@@ -82,5 +88,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, removidas, total: inscricoes.length });
+  return NextResponse.json({ ok: true, enviadas, removidas, total: inscricoes.length, limpeza });
 }
