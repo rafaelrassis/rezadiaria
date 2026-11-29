@@ -1,5 +1,12 @@
+/** Identifica o build: na Vercel, o commit; fora dela, a hora da compilação. */
+const BUILD =
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ??
+  process.env.NEXT_PUBLIC_BUILD ??
+  String(Date.now());
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { NEXT_PUBLIC_BUILD: BUILD },
   async headers() {
     return [
       {

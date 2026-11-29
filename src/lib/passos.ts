@@ -102,7 +102,8 @@ export function montar(dev: Devocao, conj: Conjunto, opts: OpcoesMontagem = {}):
 
   if (dev === "advento") {
     const d = diaAdventoDe(diaSazonal);
-    const semana = Math.min(4, Math.ceil(diaSazonal / 7));
+    // o Math.max importa: dia 0 ou negativo dava semana -0 e VELAS[-1] undefined
+    const semana = Math.min(4, Math.max(1, Math.ceil(diaSazonal / 7)));
     p.push({ t: d.titulo, s: `${semana}ª semana — vela da ${VELAS[semana - 1].nome}`, med: d.meditacao, x: "temaDia" });
     p.push({ t: "Propósito de hoje", med: d.proposito, x: "proposito" });
     p.push({ t: "Pai Nosso", x: "pai" });

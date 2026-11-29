@@ -1,11 +1,28 @@
 "use client";
 
+/**
+ * Id anônimo do aparelho. É a única chave que liga uma pessoa aos próprios
+ * pedidos da corrente, então vem do CSPRNG do navegador — `Math.random` é
+ * previsível a partir de algumas saídas. Ids antigos continuam valendo: quem
+ * já tem um não perde os pedidos que fez.
+ */
 export function anonId(): string {
   try {
     let v = localStorage.getItem("terco_anon");
-    if (!v) { v = Math.random().toString(36).slice(2, 10); localStorage.setItem("terco_anon", v); }
+    if (!v) { v = sortear(); localStorage.setItem("terco_anon", v); }
     return v;
   } catch { return "anon"; }
+}
+
+function sortear(): string {
+  const LETRAS = "abcdefghijklmnopqrstuvwxyz0123456789";
+  try {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return [...b].map((x) => LETRAS[x % LETRAS.length]).join("");
+  } catch {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
 }
 
 export async function pingGrupo(codigo: string, passo: number, total: number) {
