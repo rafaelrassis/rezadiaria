@@ -16,7 +16,7 @@ import Tema from "@/components/Tema";
 import Tour, { PassoTour, jaViu } from "@/components/Tour";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
-import { pingGrupo, sairDaSala } from "@/lib/grupoClient";
+import { pingGrupo, sairDaSala, registrarReza } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
@@ -142,10 +142,13 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
       marcarHoje(dev, aves);
       if (dev === "novena") avancarNovena(novenaSlug);
       cancelar();
+      // o dia conta para o grupo mesmo fora do horário combinado: é o que
+      // sustenta a sequência da sala quando alguém reza sozinho mais tarde
+      if (sala) void registrarReza(sala);
       // os números do card saem daqui, depois de marcarHoje contar o dia de hoje
       setFim({ aves, dias: streak(getHist()) });
     }
-  }, [i, p, dev, conj, novenaSlug, cancelar]);
+  }, [i, p, dev, conj, novenaSlug, cancelar, sala]);
 
   useEffect(() => {
     if (!sala || !p || p.x === "fim") return;

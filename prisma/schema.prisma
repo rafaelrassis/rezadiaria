@@ -37,7 +37,66 @@ model Sala {
   /// sha256 da chave de edição da sala fixa; null nas salas comuns
   chave     String?
   atualizadaEm DateTime?
+  /// Sala de círculo/família: só entra quem tem o link, e os membros ficam
+  /// guardados com nome. Diferente da sala comum, que é só um encontro.
+  privada   Boolean     @default(false)
+  /// Horário combinado da reza, HH:MM no fuso de quem criou
+  horario   String?
+  tzOffset  Int         @default(180)
+  /// Dias da semana em que o grupo reza: dígitos de 0 (domingo) a 6
+  dias      String      @default("0123456")
+  avisadaEm DateTime?
   presencas Presenca[]
+  membros   Membro[]
+  rezas     RezaSala[]
+  pedidos   PedidoSala[]
+}
+
+/// Membro de uma sala privada. Tem nome porque o grupo se conhece — é o que
+/// separa o círculo da sala anônima de estranhos.
+model Membro {
+  id       String   @id @default(cuid())
+  salaId   String
+  sala     Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon     String   // id anônimo do aparelho
+  nome     String
+  /// endpoint de push deste membro, para o aviso do horário combinado
+  endpoint String?
+  entrouEm DateTime @default(now())
+  avisadoEm DateTime?
+
+  @@unique([salaId, anon])
+  @@index([salaId, entrouEm])
+}
+
+/// Um dia em que um membro rezou pela sala. É o que permite a reza assíncrona:
+/// quem não entrou no horário reza depois e o dia ainda conta para o grupo.
+model RezaSala {
+  id       String   @id @default(cuid())
+  salaId   String
+  sala     Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon     String
+  dia      String   // YYYY-MM-DD na data local de quem rezou
+  criadaEm DateTime @default(now())
+
+  @@unique([salaId, anon, dia])
+  @@index([salaId, dia])
+}
+
+/// Pedido de oração dentro da sala privada: só os membros veem, e aparece
+/// antes de começar. Não é a corrente de estranhos — aqui o pedido tem nome.
+model PedidoSala {
+  id       String   @id @default(cuid())
+  salaId   String
+  sala     Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon     String
+  nome     String
+  texto    String
+  rezada   Int      @default(0)
+  ativa    Boolean  @default(true)
+  criadaEm DateTime @default(now())
+
+  @@index([salaId, ativa, criadaEm])
 }
 
 /// Presença de um participante, renovada a cada ping

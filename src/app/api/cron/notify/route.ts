@@ -6,6 +6,7 @@ import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
 import { VELAS, diaAdventoDe } from "@/lib/advento";
 import { NOVENA_NATAL } from "@/lib/sazonais";
 import { limpar } from "@/lib/limpeza";
+import { avisarHorarios } from "@/lib/avisoSala";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,14 @@ export async function GET(req: Request) {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:contato@example.com", pub, priv);
 
   const agora = new Date();
+
+  // aviso do horário combinado das salas de círculo. Fica fora do laço das
+  // inscrições porque é por sala, não por aparelho. Com ?todos=1 (cron 1x/dia
+  // do Hobby) não sai: cairia na hora errada para todo mundo.
+  const salas = new URL(req.url).searchParams.get("todos") === "1"
+    ? { enviados: 0, salas: 0, removidos: 0 }
+    : await avisarHorarios(agora).catch(() => ({ enviados: 0, salas: 0, removidos: 0 }));
+
   // ?todos=1 ignora o horário escolhido e envia para todo mundo.
   // Serve ao cron 1x/dia do plano Hobby da Vercel; de hora em hora, use o GitHub Actions.
   const todos = new URL(req.url).searchParams.get("todos") === "1";
@@ -113,5 +122,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza });
+  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas });
 }

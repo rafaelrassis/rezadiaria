@@ -53,6 +53,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **"Rezaram pelo seu pedido"** — o retorno de quem pediu oração | sim |
 | **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
 | **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
+| **Sala do grupo** (família, círculo) — convite por link, membros com nome, horário combinado com aviso, sequência do grupo, pedidos internos e puxador da vez | sim |
 
 Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
 
@@ -115,11 +116,41 @@ src/lib/store.ts      localStorage (streak, intenções, config, posição)
 src/hooks/useAudio.ts reprodutor dueto com speechSynthesis
 src/hooks/useWakeLock.ts
 src/app/rezar/[dev]/  tela de oração
-src/app/grupo/        salas (comuns e fixas de paróquia)
+src/app/grupo/        salas (comuns, fixas de paróquia e de grupo)
+src/lib/circulo.ts    sala de grupo: sequência, puxador do dia, membros
+src/lib/avisoSala.ts  push do horário combinado de cada grupo
 scripts/gravar-vozes.mjs  gera os MP3 de uma voz com TTS local
 src/app/api/          liturgia, push, cron, grupo
 public/sw.js          service worker (offline + push)
 ```
+
+## A sala do grupo
+
+A sala comum é um encontro: entra quem tem o código, ninguém tem nome, a presença
+expira em 60 segundos. A **sala do grupo** é a mesma sala com três coisas a mais,
+porque um círculo de família não é uma sala de estranhos:
+
+- **Membros com nome.** Quem abre o link de convite escolhe como quer aparecer. O
+  nome mora no aparelho e na sala — continua sem conta e sem senha.
+- **Horário combinado.** O grupo marca a hora e os dias da semana. Na virada da hora
+  todo mundo com o lembrete ligado recebe o aviso da sala (`src/lib/avisoSala.ts`,
+  dentro do cron que já rodava de hora em hora). As chaves do push ficam em
+  `Inscricao`; o membro só guarda o `endpoint`.
+- **Reza assíncrona.** Quem não entrou às 20h reza depois e **o dia conta igual** para
+  a sequência do grupo (`RezaSala`, uma linha por pessoa por dia). Foi a decisão mais
+  importante: uma sala que só conta a reza simultânea morre na primeira semana em que
+  alguém perde o horário.
+
+Em cima disso, duas coisas que fazem o grupo voltar mais que o horário:
+
+- **Pedidos do grupo** — pedido com nome, visível só aos membros, com "rezei por isso"
+  somando para quem pediu. Passa pelo mesmo filtro de moderação da corrente: tem
+  criança rezando junto.
+- **Puxador da vez** — rotação diária determinística pela ordem de entrada
+  (`puxadorDoDia`). Ninguém organiza, e cada um tem o seu dia.
+
+O horário se muda com a **chave** da sala, a mesma mecânica da sala de paróquia: só o
+hash fica guardado, e a chave aparece uma única vez, na criação.
 
 ## Rezar sem olhar
 

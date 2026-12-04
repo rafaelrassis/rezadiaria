@@ -1,4 +1,5 @@
 import { db } from "@/lib/prisma";
+import { diaLocal } from "@/lib/circulo";
 
 /** Presente = visto nos últimos 60s. */
 export const JANELA = 60_000;
@@ -11,6 +12,14 @@ export type EstadoSala = {
   rezando: number;
   avemarias: number;
   progresso: number;
+  /// sala de círculo/família: a tela muda, e estes campos vêm preenchidos
+  privada: boolean;
+  horario: string | null;
+  dias: string;
+  membros: number;
+  /// quantos membros já rezaram hoje, mesmo fora do horário combinado
+  rezaramHoje: number;
+  pedidos: number;
 };
 
 /**
@@ -23,6 +32,16 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
     include: { presencas: { where: { vistoEm: { gte: new Date(Date.now() - JANELA) } } } },
   });
   if (!sala) return null;
+
+  // as contagens do círculo só saem quando a sala é de círculo: a sala comum
+  // e a da paróquia não têm membros nem pedidos internos
+  const [membros, rezaramHoje, pedidos] = sala.privada
+    ? await Promise.all([
+        db().membro.count({ where: { salaId: sala.id } }),
+        db().rezaSala.count({ where: { salaId: sala.id, dia: diaLocal(sala.tzOffset) } }),
+        db().pedidoSala.count({ where: { salaId: sala.id, ativa: true } }),
+      ])
+    : [0, 0, 0];
 
   type Pres = { passo: number; total: number };
   const p: Pres[] = sala.presencas;
@@ -40,9 +59,16 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
     rezando: p.length,
     avemarias,
     progresso: Math.round(progresso * 100),
+    privada: sala.privada,
+    horario: sala.horario,
+    dias: sala.dias,
+    membros,
+    rezaramHoje,
+    pedidos,
   };
 }
 
 /** Só muda a tela quando algo de fato mudou — o SSE usa isso para não repetir. */
 export const assinatura = (e: EstadoSala) =>
-  `${e.rezando}|${e.progresso}|${e.avemarias}|${e.intencao ?? ""}|${e.nome ?? ""}`;
+  `${e.rezando}|${e.progresso}|${e.avemarias}|${e.intencao ?? ""}|${e.nome ?? ""}` +
+  `|${e.horario ?? ""}|${e.dias}|${e.membros}|${e.rezaramHoje}|${e.pedidos}`;

@@ -35,7 +35,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ codigo: string
   return NextResponse.json({ ok: true });
 }
 
-/** Troca a intenção do dia de uma sala fixa (paróquia). Pede a chave. */
+const HORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Troca a intenção do dia de uma sala fixa (paróquia) ou o horário combinado
+ * de uma sala de círculo. Pede a chave nos dois casos.
+ */
 export async function PATCH(req: Request, ctx: { params: Promise<{ codigo: string }> }) {
   if (!temBanco) return NextResponse.json({ erro: "sem_banco" }, { status: 503 });
   const { codigo } = await ctx.params;
@@ -48,10 +53,20 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ codigo: strin
   }
 
   let nome: string | undefined, intencao: string | undefined;
+  let horario: string | null | undefined, dias: string | undefined, tzOffset: number | undefined;
   try {
-    const b = (await req.json()) as { nome?: string; intencao?: string };
+    const b = (await req.json()) as {
+      nome?: string; intencao?: string; horario?: string | null; dias?: string; tzOffset?: number;
+    };
     if (typeof b.nome === "string") nome = b.nome.slice(0, 60);
     if (typeof b.intencao === "string") intencao = b.intencao.slice(0, 140);
+    if (b.horario === null || b.horario === "") horario = null;
+    else if (typeof b.horario === "string" && HORA_RE.test(b.horario)) horario = b.horario;
+    if (typeof b.dias === "string") {
+      const d = b.dias.replace(/[^0-6]/g, "");
+      dias = d ? [...new Set(d)].sort().join("") : "0123456";
+    }
+    if (Number.isFinite(b.tzOffset)) tzOffset = Number(b.tzOffset);
   } catch {}
 
   await db().sala.update({
@@ -59,6 +74,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ codigo: strin
     data: {
       ...(nome !== undefined ? { nome: nome || null } : {}),
       ...(intencao !== undefined ? { intencao: intencao || null } : {}),
+      ...(horario !== undefined ? { horario } : {}),
+      ...(dias !== undefined ? { dias } : {}),
+      ...(tzOffset !== undefined ? { tzOffset } : {}),
       atualizadaEm: new Date(),
     },
   });

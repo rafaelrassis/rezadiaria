@@ -2,6 +2,7 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ouvirSala, atualizarSala, lerChave, guardarChave, EstadoSala } from "@/lib/grupoClient";
+import Circulo from "@/components/Circulo";
 
 export default function Sala({ params }: { params: Promise<{ codigo: string }> }) {
   const { codigo } = use(params);
@@ -16,12 +17,14 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
   const [rascunho, setRascunho] = useState("");
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState(false);
+  // cada mudança vinda do SSE manda o círculo reler membros, rezas e pedidos
+  const [versao, setVersao] = useState(0);
 
   useEffect(() => {
     setChave(lerChave(codigo));
     const parar = ouvirSala(
       codigo,
-      (d) => { setS(d); setErro(null); },
+      (d) => { setS(d); setErro(null); setVersao((v) => v + 1); },
       () => setErro("Sala não encontrada ou servidor sem banco."),
     );
     return parar;
@@ -58,6 +61,7 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
 
       <div className="codigo">{codigo.toUpperCase()}</div>
       {s?.fixa && <div className="nota" style={{ marginTop: -6 }}>Sala fixa — o código não muda, a intenção é trocada todo dia.</div>}
+      {s?.privada && <div className="nota" style={{ marginTop: -6 }}>Sala do grupo — só entra quem recebe o link.</div>}
       <button className="card" onClick={copiar}>
         <div><div className="t">{copiado ? "Link copiado" : "Copiar link da sala"}</div>
           <div className="d">mande no WhatsApp para rezarem juntos</div></div>
@@ -67,6 +71,8 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
       {s?.intencao && !editando && (
         <div className="lit"><h4>Intenção da sala</h4><p>{s.intencao}</p></div>
       )}
+
+      {s?.privada && <Circulo codigo={codigo} recarregar={versao} />}
 
       {s?.fixa && !editando && (
         <button className="card" onClick={() => { setRascunho(s.intencao ?? ""); setEditando(true); }}>
@@ -101,6 +107,8 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
       )}
       {aviso && <div className="nota">{aviso}</div>}
 
+      {!s?.privada && (
+      <>
       <div className="streak" style={{ flexDirection: "column", alignItems: "stretch" }}>
         <div className="grupo-n">{s?.rezando ?? 0}</div>
         <div style={{ textAlign: "center", fontSize: 12, color: "var(--dim)", marginTop: 4 }}>
@@ -123,6 +131,12 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
         <div className="seta">›</div>
       </button>
       <div className="nota">A sala mostra quem está rezando nos últimos 60 segundos e atualiza em tempo real. Ninguém vê nomes nem precisa de conta.</div>
+      </>
+      )}
+
+      {s?.privada && !!s.rezando && (
+        <div className="nota">{s.rezando} {s.rezando === 1 ? "pessoa está" : "pessoas estão"} rezando neste minuto · {s.progresso}% do terço.</div>
+      )}
     </div>
   );
 }

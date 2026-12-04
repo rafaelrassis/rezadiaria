@@ -53,6 +53,8 @@ export function sairDaSala(codigo: string) {
 export type EstadoSala = {
   codigo: string; nome: string | null; intencao: string | null; fixa: boolean;
   rezando: number; avemarias: number; progresso: number;
+  privada: boolean; horario: string | null; dias: string;
+  membros: number; rezaramHoje: number; pedidos: number;
 };
 
 export async function lerSala(codigo: string): Promise<EstadoSala | null> {
@@ -115,23 +117,36 @@ export function ouvirSala(
   };
 }
 
-export type SalaCriada = { codigo: string; fixa: boolean; chave?: string };
+export type SalaCriada = { codigo: string; fixa: boolean; privada?: boolean; chave?: string };
+
+/** Fuso do aparelho em minutos a oeste de UTC (Brasil = 180). */
+export const tzOffset = () => new Date().getTimezoneOffset();
 export type ErroSala = "sem_banco" | "codigo_em_uso" | "codigo_invalido" | "recusado" | "erro";
+
+export type SalaPrivada = { horario: string; dias: string; meuNome: string };
 
 export async function criarSala(
   nome: string,
   intencao: string,
   fixa?: { codigo: string },
+  privada?: SalaPrivada,
 ): Promise<{ ok: true; sala: SalaCriada } | { ok: false; erro: ErroSala; motivo?: string }> {
+  const corpo = fixa
+    ? { nome, intencao, fixa: true, codigo: fixa.codigo }
+    : privada
+      ? { nome, intencao, privada: true, horario: privada.horario, dias: privada.dias,
+          tzOffset: tzOffset(), meuNome: privada.meuNome, anon: anonId() }
+      : { nome, intencao };
   try {
     const r = await fetch("/api/grupo", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(fixa ? { nome, intencao, fixa: true, codigo: fixa.codigo } : { nome, intencao }),
+      body: JSON.stringify(corpo),
     });
     if (r.ok) {
       const j = (await r.json()) as SalaCriada;
-      if (j.fixa && j.chave) guardarChave(j.codigo, j.chave);
+      // a chave vale para a paróquia e para o círculo: é o que muda o horário
+      if (j.chave) guardarChave(j.codigo, j.chave);
       return { ok: true, sala: j };
     }
     const j = (await r.json().catch(() => ({}))) as { erro?: string; motivo?: string };
@@ -217,4 +232,142 @@ export async function meusPedidos(): Promise<MeuPedido[] | null> {
     if (!r.ok) return null;
     return ((await r.json()) as { pedidos: MeuPedido[] }).pedidos ?? [];
   } catch { return null; }
+}
+
+
+/* ------------------------------------------------------------------ círculo */
+
+export type MembroPublico = { nome: string; anon: string; rezouHoje: boolean; dias: number };
+export type PedidoPublico = { id: string; nome: string; texto: string; rezada: number; meu: boolean };
+
+export type Circulo = {
+  codigo: string; nome: string | null; privada: boolean;
+  horario: string | null; dias: string; tzOffset: number;
+  hoje: string; rezaHoje: boolean; sequencia: number; rezaramHoje: number;
+  membros: MembroPublico[]; puxador: string | null;
+  sou: { membro: boolean; nome: string | null };
+  pedidos: PedidoPublico[];
+};
+
+export async function lerCirculo(codigo: string): Promise<Circulo | null> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/circulo?anon=${encodeURIComponent(anonId())}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    return (await r.json()) as Circulo;
+  } catch { return null; }
+}
+
+/** Endpoint do push deste aparelho, se o lembrete já estiver ativo. */
+async function meuEndpoint(): Promise<string | null> {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    return sub?.endpoint ?? null;
+  } catch { return null; }
+}
+
+export type ErroMembro = "nome" | "cheia" | "nao_privada" | "erro";
+
+/** Entra no círculo com um nome. Leva o endpoint do push, se houver. */
+export async function entrarNoCirculo(codigo: string, nome: string):
+  Promise<{ ok: true } | { ok: false; erro: ErroMembro }> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/membro`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId(), nome, endpoint: await meuEndpoint() }),
+    });
+    if (r.ok) { guardarNome(codigo, nome); return { ok: true }; }
+    const j = (await r.json().catch(() => ({}))) as { erro?: ErroMembro };
+    return { ok: false, erro: j.erro ?? "erro" };
+  } catch { return { ok: false, erro: "erro" }; }
+}
+
+export async function sairDoCirculo(codigo: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/membro`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    try { localStorage.removeItem(`terco_nome_${codigo.toUpperCase()}`); } catch {}
+    return r.ok;
+  } catch { return false; }
+}
+
+/** O nome usado neste aparelho, por sala: evita digitar de novo. */
+export const guardarNome = (codigo: string, nome: string) => {
+  try { localStorage.setItem(`terco_nome_${codigo.toUpperCase()}`, nome); } catch {}
+};
+export const lerNome = (codigo: string): string => {
+  try { return localStorage.getItem(`terco_nome_${codigo.toUpperCase()}`) ?? ""; } catch { return ""; }
+};
+
+/** Marca a reza do dia para a sala. Vale no horário e fora dele. */
+export async function registrarReza(codigo: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/reza`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+export async function pedirNaSala(codigo: string, texto: string):
+  Promise<{ estado: "ok" | "limite" | "recusado" | "nao_membro" | "erro"; motivo?: string }> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/pedidos`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId(), texto }),
+    });
+    if (r.ok) return { estado: "ok" };
+    if (r.status === 429) return { estado: "limite" };
+    if (r.status === 403) return { estado: "nao_membro" };
+    if (r.status === 422) {
+      const j = (await r.json().catch(() => ({}))) as { motivo?: string };
+      return { estado: "recusado", motivo: j.motivo };
+    }
+    return { estado: "erro" };
+  } catch { return { estado: "erro" }; }
+}
+
+export async function rezeiPorPedido(codigo: string, id: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+export async function encerrarPedido(codigo: string, id: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+/** Muda o horário combinado. Pede a chave recebida na criação. */
+export async function definirHorario(
+  codigo: string, chave: string, dados: { horario: string | null; dias?: string },
+): Promise<{ ok: true } | { ok: false; erro: "chave" | "erro" }> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", "x-sala-chave": chave },
+      body: JSON.stringify({ ...dados, tzOffset: tzOffset() }),
+    });
+    if (r.ok) return { ok: true };
+    if (r.status === 401) return { ok: false, erro: "chave" };
+    return { ok: false, erro: "erro" };
+  } catch { return { ok: false, erro: "erro" }; }
 }

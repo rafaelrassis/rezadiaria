@@ -1,0 +1,240 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Circulo as EstadoCirculo, lerCirculo, entrarNoCirculo, sairDoCirculo, lerNome,
+  pedirNaSala, rezeiPorPedido, encerrarPedido, definirHorario, lerChave, guardarChave,
+} from "@/lib/grupoClient";
+
+const NOMES_DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
+
+/**
+ * Tela da sala de círculo (família, grupo de amigos, pastoral).
+ *
+ * O que a separa da sala comum: os membros ficam guardados com nome, há um
+ * horário combinado com aviso, e o dia conta para o grupo mesmo quando a
+ * pessoa reza sozinha mais tarde.
+ */
+export default function Circulo({ codigo, recarregar }: { codigo: string; recarregar: number }) {
+  const r = useRouter();
+  const [c, setC] = useState<EstadoCirculo | null>(null);
+  const [nome, setNome] = useState("");
+  const [entrando, setEntrando] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  const [pedido, setPedido] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [rezados, setRezados] = useState<string[]>([]);
+
+  const [editHora, setEditHora] = useState(false);
+  const [hora, setHora] = useState("20:00");
+  const [dias, setDias] = useState("0123456");
+  const [chave, setChave] = useState("");
+
+  const puxar = () => { lerCirculo(codigo).then((d) => d && setC(d)); };
+
+  useEffect(() => { setNome(lerNome(codigo)); setChave(lerChave(codigo)); }, [codigo]);
+  useEffect(puxar, [codigo, recarregar]);
+  useEffect(() => {
+    if (!c) return;
+    setHora(c.horario ?? "20:00");
+    setDias(c.dias);
+  }, [c?.horario, c?.dias]);
+
+  const entrar = async () => {
+    setEntrando(true); setAviso("");
+    const res = await entrarNoCirculo(codigo, nome.trim());
+    setEntrando(false);
+    if (!res.ok) {
+      setAviso(res.erro === "nome" ? "Escreva seu nome (2 letras no mínimo)."
+        : res.erro === "cheia" ? "A sala já está com 50 pessoas."
+        : "Não deu para entrar agora.");
+      return;
+    }
+    puxar();
+  };
+
+  const enviarPedido = async () => {
+    setEnviando(true); setAviso("");
+    const res = await pedirNaSala(codigo, pedido.trim());
+    setEnviando(false);
+    if (res.estado === "ok") { setPedido(""); puxar(); return; }
+    setAviso(res.estado === "limite" ? "Cinco pedidos por dia, por pessoa."
+      : res.estado === "recusado" ? (res.motivo ?? "O pedido não passou no filtro.")
+      : "Não deu para enviar agora.");
+  };
+
+  const rezei = async (id: string) => {
+    setRezados((v) => [...v, id]);
+    if (await rezeiPorPedido(codigo, id)) puxar();
+  };
+
+  const salvarHora = async () => {
+    const res = await definirHorario(codigo, chave.trim(), { horario: hora, dias });
+    if (res.ok) {
+      guardarChave(codigo, chave.trim());
+      setEditHora(false); setAviso("Horário combinado.");
+      setTimeout(() => setAviso(""), 2500);
+      puxar();
+    } else setAviso(res.erro === "chave" ? "Chave incorreta." : "Não deu para salvar.");
+  };
+
+  if (!c) return <div className="nota">Carregando a sala…</div>;
+
+  // quem abre o link de convite e ainda não é do grupo escolhe um nome
+  if (!c.sou.membro) {
+    return (
+      <>
+        <div className="lit">
+          <h4>Convite</h4>
+          <p>
+            {c.nome ? `${c.nome} está rezando em grupo.` : "Você foi convidado a rezar em grupo."}
+            {c.horario ? ` Todos os dias às ${c.horario}.` : ""}
+          </p>
+        </div>
+        <div className="sect">Entrar no grupo</div>
+        <div className="int">
+          <label>Como você quer aparecer</label>
+          <input value={nome} placeholder="Rafael" maxLength={40}
+            onChange={(e) => setNome(e.target.value)} />
+        </div>
+        <button className="card dest" onClick={entrar} disabled={entrando || nome.trim().length < 2}>
+          <div><div className="t">{entrando ? "Entrando..." : "Entrar no grupo"}</div>
+            <div className="d">seu nome fica só entre os {c.membros.length} do grupo</div></div>
+          <div className="seta">›</div>
+        </button>
+        {aviso && <div className="nota" style={{ color: "#d98a6a" }}>{aviso}</div>}
+        <div className="nota">Continua sem conta e sem senha: o nome e a presença moram neste aparelho.</div>
+      </>
+    );
+  }
+
+  const faltam = c.membros.filter((m) => !m.rezouHoje);
+
+  return (
+    <>
+      <div className="streak" style={{ flexDirection: "column", alignItems: "stretch" }}>
+        <div className="grupo-n">{c.sequencia}</div>
+        <div style={{ textAlign: "center", fontSize: 12, color: "var(--dim)", marginTop: 4 }}>
+          {c.sequencia === 1 ? "dia seguido do grupo" : "dias seguidos do grupo"}
+        </div>
+        <div style={{ textAlign: "center", fontSize: 11, color: "#5d6675", marginTop: 8 }}>
+          hoje {c.rezaramHoje} de {c.membros.length} já rezaram
+        </div>
+      </div>
+
+      {c.horario && (
+        <div className="lit">
+          <h4>Horário combinado</h4>
+          <p>
+            {c.horario} · {c.dias.length === 7 ? "todos os dias" : [...c.dias].map((d) => NOMES_DIAS[+d]).join(" ")}
+            {!c.rezaHoje && " · hoje o grupo não reza"}
+          </p>
+        </div>
+      )}
+
+      {c.puxador && (
+        <div className="lit">
+          <h4>Hoje quem puxa é</h4>
+          <p>{c.puxador}{c.puxador === c.sou.nome ? " — é você" : ""}</p>
+        </div>
+      )}
+
+      <button className="card dest" onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}`)}>
+        <div><div className="t">Rezar agora</div>
+          <div className="d">conta para o grupo mesmo fora do horário</div></div>
+        <div className="seta">›</div>
+      </button>
+
+      <div className="sect">Quem está no grupo</div>
+      {c.membros.map((m) => (
+        <div className="row" key={m.anon}>
+          <span>{m.rezouHoje ? "●" : "○"} {m.nome}{m.nome === c.sou.nome ? " · você" : ""}</span>
+          <small>{m.dias} {m.dias === 1 ? "dia" : "dias"}</small>
+        </div>
+      ))}
+      {!!faltam.length && c.rezaHoje && (
+        <div className="nota">Ainda hoje: {faltam.map((m) => m.nome).join(", ")}.</div>
+      )}
+
+      <div className="sect">Pedidos do grupo</div>
+      {!c.pedidos.length && <div className="nota">Nenhum pedido agora. O que for escrito aqui só o grupo vê.</div>}
+      {c.pedidos.map((p) => (
+        <div className="lit" key={p.id}>
+          <h4>{p.nome}{p.meu ? " · seu pedido" : ""}</h4>
+          <p>{p.texto}</p>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
+            <small style={{ color: "var(--dim)", flex: 1 }}>
+              {p.rezada === 0 ? "ninguém rezou ainda" : `${p.rezada} ${p.rezada === 1 ? "rezou" : "rezaram"}`}
+            </small>
+            {p.meu ? (
+              <button className="bt" onClick={async () => { await encerrarPedido(codigo, p.id); puxar(); }}>Encerrar</button>
+            ) : (
+              <button className="bt" disabled={rezados.includes(p.id)} onClick={() => rezei(p.id)}>
+                {rezados.includes(p.id) ? "Rezei ✓" : "Rezei por isso"}
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+
+      <div className="int">
+        <label>Seu pedido</label>
+        <input value={pedido} placeholder="pela cirurgia da minha mãe" maxLength={140}
+          onChange={(e) => setPedido(e.target.value)} />
+      </div>
+      <button className="card" onClick={enviarPedido} disabled={enviando || pedido.trim().length < 5}>
+        <div><div className="t">{enviando ? "Enviando..." : "Pedir oração ao grupo"}</div>
+          <div className="d">aparece com seu nome, só para os {c.membros.length} daqui</div></div>
+        <div className="seta">+</div>
+      </button>
+
+      {!editHora ? (
+        <button className="card" onClick={() => setEditHora(true)}>
+          <div><div className="t">{c.horario ? "Mudar o horário" : "Combinar um horário"}</div>
+            <div className="d">quem tem a chave da sala · todos recebem o aviso</div></div>
+          <div className="seta">✎</div>
+        </button>
+      ) : (
+        <>
+          <div className="sect">Horário combinado</div>
+          <div className="int">
+            <label>Hora</label>
+            <input value={hora} type="time" onChange={(e) => setHora(e.target.value)} />
+          </div>
+          <div style={{ display: "flex", gap: 6, margin: "4px 0 12px" }}>
+            {NOMES_DIAS.map((d, k) => (
+              <button key={k} className={`opt${dias.includes(String(k)) ? " sel" : ""}`}
+                style={{ flex: 1, textAlign: "center", padding: "10px 0" }}
+                onClick={() => setDias((v) =>
+                  v.includes(String(k)) ? [...v].filter((x) => x !== String(k)).join("") : [...v, String(k)].sort().join(""))}>
+                <span>{d}</span>
+              </button>
+            ))}
+          </div>
+          <div className="int">
+            <label>Chave da sala</label>
+            <input value={chave} placeholder="cole a chave recebida ao criar"
+              onChange={(e) => setChave(e.target.value)} />
+          </div>
+          <button className="card dest" onClick={salvarHora} disabled={!chave.trim() || !dias}>
+            <div><div className="t">Combinar</div>
+              <div className="d">o aviso chega na virada da hora, para quem tem o lembrete ligado</div></div>
+            <div className="seta">✓</div>
+          </button>
+          <button className="card" onClick={() => setEditHora(false)}>
+            <div><div className="t">Cancelar</div></div><div className="seta">×</div>
+          </button>
+        </>
+      )}
+
+      {aviso && <div className="nota">{aviso}</div>}
+
+      <button className="card" onClick={async () => { if (await sairDoCirculo(codigo)) puxar(); }}>
+        <div><div className="t">Sair do grupo</div>
+          <div className="d">seu nome e sua contagem saem da sala</div></div>
+        <div className="seta">›</div>
+      </button>
+    </>
+  );
+}
