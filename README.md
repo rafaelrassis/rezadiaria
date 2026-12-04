@@ -54,6 +54,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
 | **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
 | **Sala do grupo** (família, círculo) — convite por link, membros com nome, horário combinado com aviso, sequência do grupo, pedidos internos e puxador da vez | sim |
+| **Mural do mês do grupo** — imagem com a sequência, o placar do mês e o código do convite | sim |
 
 Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
 
@@ -119,6 +120,7 @@ src/app/rezar/[dev]/  tela de oração
 src/app/grupo/        salas (comuns, fixas de paróquia e de grupo)
 src/lib/circulo.ts    sala de grupo: sequência, puxador do dia, membros
 src/lib/avisoSala.ts  push do horário combinado de cada grupo
+src/lib/push.ts       inscrição de push (lembrete diário e aviso da sala)
 scripts/gravar-vozes.mjs  gera os MP3 de uma voz com TTS local
 src/app/api/          liturgia, push, cron, grupo
 public/sw.js          service worker (offline + push)
@@ -148,6 +150,14 @@ Em cima disso, duas coisas que fazem o grupo voltar mais que o horário:
   criança rezando junto.
 - **Puxador da vez** — rotação diária determinística pela ordem de entrada
   (`puxadorDoDia`). Ninguém organiza, e cada um tem o seu dia.
+- **Mural do mês** — imagem com a sequência, o placar de quem rezou quantos dias e o
+  código da sala. É o convite saindo do grupo: quem recebe o mural no WhatsApp já tem
+  o código para entrar.
+
+A permissão de notificação é pedida **na própria tela do convite**, antes de entrar,
+porque é ali que o aviso do horário faz sentido — quem entra sem ela não receberia
+nada, e a sala viraria um grupo silencioso. Quem já é membro e está sem aviso vê um
+botão para ligar depois.
 
 O horário se muda com a **chave** da sala, a mesma mecânica da sala de paróquia: só o
 hash fica guardado, e a chave aparece uma única vez, na criação.

@@ -236,3 +236,104 @@ export async function compartilharFim(
     return "baixado";
   } catch { return "erro"; }
 }
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export type Mural = {
+  nome: string;
+  codigo: string;
+  sequencia: number;
+  ref: string;              // AAAA-MM
+  rezas: number;
+  dias: number;
+  placar: { nome: string; dias: number }[];
+};
+
+/**
+ * Mural do mês do grupo. É o card que faz o grupo convidar gente nova: mostra
+ * a sequência, quanto o grupo rezou no mês e o nome de cada um — e traz o
+ * código da sala, que é o convite.
+ */
+export async function gerarMural(m: Mural): Promise<Blob | null> {
+  const L = 1080, A = 1350;
+  const c = document.createElement("canvas");
+  c.width = L; c.height = A;
+  const x = c.getContext("2d");
+  if (!x) return null;
+
+  const g = x.createLinearGradient(0, 0, 0, A);
+  g.addColorStop(0, "#141922"); g.addColorStop(1, "#0b0e13");
+  x.fillStyle = g; x.fillRect(0, 0, L, A);
+
+  x.textAlign = "center"; x.textBaseline = "middle";
+
+  const mes = MESES[Math.max(0, Math.min(11, Number(m.ref.slice(5, 7)) - 1))];
+  x.fillStyle = "#8b94a5"; x.font = "400 29px system-ui, sans-serif";
+  x.fillText(mes, L / 2, 118);
+
+  // nome do grupo, numa linha só
+  x.fillStyle = "#eef1f6";
+  let t = 58;
+  do { x.font = `600 ${t}px Georgia, serif`; t -= 3; }
+  while (x.measureText(m.nome).width > L - 140 && t > 30);
+  x.fillText(m.nome, L / 2, 178);
+
+  // sequência do grupo
+  x.fillStyle = "#d9b26a"; x.font = "700 190px Georgia, serif";
+  x.fillText(String(m.sequencia), L / 2, 330);
+  x.fillStyle = "#8b94a5"; x.font = "400 32px Georgia, serif";
+  x.fillText(m.sequencia === 1 ? "dia seguido do grupo" : "dias seguidos do grupo", L / 2, 448);
+
+  // o mês em dois números
+  x.fillStyle = "#6f7b8d"; x.font = "400 28px system-ui, sans-serif";
+  x.fillText(`${m.rezas} ${m.rezas === 1 ? "reza" : "rezas"} em ${m.dias} ${m.dias === 1 ? "dia" : "dias"}`, L / 2, 508);
+
+  // placar: quem rezou quantos dias no mês
+  const topo = m.placar.slice(0, 6);
+  const maior = Math.max(1, ...topo.map((p) => p.dias));
+  const bx = 150, bw = L - 300;
+  topo.forEach((p, k) => {
+    const y = 610 + k * 92;
+    x.textAlign = "left";
+    x.fillStyle = "#eef1f6"; x.font = "500 31px system-ui, sans-serif";
+    x.fillText(p.nome.slice(0, 18), bx, y);
+    x.textAlign = "right";
+    x.fillStyle = "#8b94a5"; x.font = "400 27px system-ui, sans-serif";
+    x.fillText(`${p.dias} ${p.dias === 1 ? "dia" : "dias"}`, bx + bw, y);
+    // barra
+    x.fillStyle = "#2a3444"; x.fillRect(bx, y + 24, bw, 10);
+    x.fillStyle = k === 0 ? "#d9b26a" : "#5d6675";
+    x.fillRect(bx, y + 24, Math.max(10, (bw * p.dias) / maior), 10);
+  });
+
+  x.textAlign = "center";
+  x.fillStyle = "#8b94a5"; x.font = "400 27px system-ui, sans-serif";
+  x.fillText("Entre no grupo com o código", L / 2, 1178);
+  x.fillStyle = "#d9b26a"; x.font = "700 52px Georgia, serif";
+  x.fillText(m.codigo, L / 2, 1235);
+  x.fillStyle = "#6f7b8d"; x.font = "500 24px system-ui, sans-serif";
+  x.fillText(location.host, L / 2, 1290);
+
+  return new Promise((res) => c.toBlob((b) => res(b), "image/png", 0.92));
+}
+
+export async function compartilharMural(m: Mural): Promise<"compartilhado" | "baixado" | "erro"> {
+  const b = await gerarMural(m);
+  if (!b) return "erro";
+  const arq = new File([b], "mural-do-grupo.png", { type: "image/png" });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  const texto = `${m.nome}: ${m.sequencia} dias seguidos rezando. Entre com o código ${m.codigo}.`;
+  if (nav.share && nav.canShare?.({ files: [arq] })) {
+    try { await nav.share({ files: [arq], title: m.nome, text: texto }); return "compartilhado"; }
+    catch { /* cancelou: cai para o download */ }
+  }
+  try {
+    const u = URL.createObjectURL(b);
+    const a = document.createElement("a");
+    a.href = u; a.download = "mural-do-grupo.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+    return "baixado";
+  } catch { return "erro"; }
+}

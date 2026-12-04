@@ -6,6 +6,8 @@
  * previsível a partir de algumas saídas. Ids antigos continuam valendo: quem
  * já tem um não perde os pedidos que fez.
  */
+import { ativarPush, endpointAtual, mensagemPush } from "@/lib/push";
+
 export function anonId(): string {
   try {
     let v = localStorage.getItem("terco_anon");
@@ -240,29 +242,35 @@ export async function meusPedidos(): Promise<MeuPedido[] | null> {
 export type MembroPublico = { nome: string; anon: string; rezouHoje: boolean; dias: number };
 export type PedidoPublico = { id: string; nome: string; texto: string; rezada: number; meu: boolean };
 
+export type MesDoGrupo = {
+  ref: string; rezas: number; dias: number;
+  placar: { nome: string; dias: number }[];
+};
+
 export type Circulo = {
   codigo: string; nome: string | null; privada: boolean;
   horario: string | null; dias: string; tzOffset: number;
   hoje: string; rezaHoje: boolean; sequencia: number; rezaramHoje: number;
   membros: MembroPublico[]; puxador: string | null;
-  sou: { membro: boolean; nome: string | null };
+  sou: { membro: boolean; nome: string | null; aviso: boolean };
   pedidos: PedidoPublico[];
+  mes: MesDoGrupo;
 };
+
+/** Liga o aviso do horário: inscreve o push e amarra o endpoint ao membro. */
+export async function ativarAvisoDaSala(codigo: string, nome: string, hora: string):
+  Promise<{ ok: true } | { ok: false; aviso: string }> {
+  const p = await ativarPush(hora);
+  if (!p.ok) return { ok: false, aviso: mensagemPush(p.erro) };
+  const r = await entrarNoCirculo(codigo, nome);
+  return r.ok ? { ok: true } : { ok: false, aviso: "Não deu para ligar o aviso agora." };
+}
 
 export async function lerCirculo(codigo: string): Promise<Circulo | null> {
   try {
     const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/circulo?anon=${encodeURIComponent(anonId())}`, { cache: "no-store" });
     if (!r.ok) return null;
     return (await r.json()) as Circulo;
-  } catch { return null; }
-}
-
-/** Endpoint do push deste aparelho, se o lembrete já estiver ativo. */
-async function meuEndpoint(): Promise<string | null> {
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    return sub?.endpoint ?? null;
   } catch { return null; }
 }
 
@@ -275,7 +283,7 @@ export async function entrarNoCirculo(codigo: string, nome: string):
     const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/membro`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ anon: anonId(), nome, endpoint: await meuEndpoint() }),
+      body: JSON.stringify({ anon: anonId(), nome, endpoint: await endpointAtual() }),
     });
     if (r.ok) { guardarNome(codigo, nome); return { ok: true }; }
     const j = (await r.json().catch(() => ({}))) as { erro?: ErroMembro };

@@ -46,6 +46,39 @@ export type PedidoPublico = {
   meu: boolean;
 };
 
+export type MesDoGrupo = {
+  /// AAAA-MM do mês corrente no fuso do grupo
+  ref: string;
+  /// quantas rezas o grupo somou no mês
+  rezas: number;
+  /// dias distintos em que alguém do grupo rezou
+  dias: number;
+  /// ranking do mês, do maior para o menor
+  placar: { nome: string; dias: number }[];
+};
+
+/**
+ * Recorte do mês para o mural. Função pura e exportada porque é a conta que
+ * vira imagem — e a única que compara as pessoas entre si.
+ */
+export function mesDoGrupo(
+  rezas: { anon: string; dia: string }[],
+  membros: { anon: string; nome: string }[],
+  ref: string,
+): MesDoGrupo {
+  const doMes = rezas.filter((r) => r.dia.startsWith(ref));
+  const porPessoa = new Map<string, number>();
+  for (const r of doMes) porPessoa.set(r.anon, (porPessoa.get(r.anon) ?? 0) + 1);
+  return {
+    ref,
+    rezas: doMes.length,
+    dias: new Set(doMes.map((r) => r.dia)).size,
+    placar: membros
+      .map((m) => ({ nome: m.nome, dias: porPessoa.get(m.anon) ?? 0 }))
+      .sort((a, b) => b.dias - a.dias || a.nome.localeCompare(b.nome)),
+  };
+}
+
 export type Circulo = {
   codigo: string;
   nome: string | null;
@@ -59,8 +92,9 @@ export type Circulo = {
   rezaramHoje: number;
   membros: MembroPublico[];
   puxador: string | null;
-  sou: { membro: boolean; nome: string | null };
+  sou: { membro: boolean; nome: string | null; aviso: boolean };
   pedidos: PedidoPublico[];
+  mes: MesDoGrupo;
 };
 
 /**
@@ -69,7 +103,7 @@ export type Circulo = {
  * conferível sem ele e documenta o que de fato é lido.
  */
 type RezaRow = { anon: string; dia: string };
-type MembroRow = { anon: string; nome: string; entrouEm: Date };
+type MembroRow = { anon: string; nome: string; entrouEm: Date; endpoint: string | null };
 type PedidoRow = { id: string; anon: string; nome: string; texto: string; rezada: number };
 
 /** Tudo o que a tela da sala privada precisa, numa leitura. */
@@ -97,6 +131,9 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
   const eu = membros.find((m) => m.anon === anon) ?? null;
   const puxa = puxadorDoDia<MembroRow>(membros, hoje);
 
+  // o mês corrente alimenta o mural: é o recorte que cabe numa imagem
+  const mes = mesDoGrupo(rezas, membros, hoje.slice(0, 7));
+
   return {
     codigo: sala.codigo,
     nome: sala.nome,
@@ -115,7 +152,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       dias: porPessoa.get(m.anon) ?? 0,
     })),
     puxador: puxa?.nome ?? null,
-    sou: { membro: !!eu, nome: eu?.nome ?? null },
+    sou: { membro: !!eu, nome: eu?.nome ?? null, aviso: !!eu?.endpoint },
     pedidos: pedidos.map((p) => ({
       id: p.id,
       nome: p.nome,
@@ -123,5 +160,6 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       rezada: p.rezada,
       meu: p.anon === anon,
     })),
+    mes,
   };
 }

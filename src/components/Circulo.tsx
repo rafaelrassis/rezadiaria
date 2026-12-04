@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import {
   Circulo as EstadoCirculo, lerCirculo, entrarNoCirculo, sairDoCirculo, lerNome,
   pedirNaSala, rezeiPorPedido, encerrarPedido, definirHorario, lerChave, guardarChave,
+  ativarAvisoDaSala,
 } from "@/lib/grupoClient";
+import { ativarPush, mensagemPush, pushSuportado } from "@/lib/push";
+import { compartilharMural } from "@/lib/card";
+import Switch from "@/components/Switch";
 
 const NOMES_DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
@@ -26,6 +30,13 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
   const [enviando, setEnviando] = useState(false);
   const [rezados, setRezados] = useState<string[]>([]);
 
+  // aviso do horário: pedido na própria entrada, senão o convidado entra e
+  // nunca recebe o lembrete da sala
+  const [querAviso, setQuerAviso] = useState(true);
+  const [temPush, setTemPush] = useState(true);
+  const [ligandoAviso, setLigandoAviso] = useState(false);
+  const [compart, setCompart] = useState("");
+
   const [editHora, setEditHora] = useState(false);
   const [hora, setHora] = useState("20:00");
   const [dias, setDias] = useState("0123456");
@@ -33,7 +44,11 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
 
   const puxar = () => { lerCirculo(codigo).then((d) => d && setC(d)); };
 
-  useEffect(() => { setNome(lerNome(codigo)); setChave(lerChave(codigo)); }, [codigo]);
+  useEffect(() => {
+    setNome(lerNome(codigo));
+    setChave(lerChave(codigo));
+    setTemPush(pushSuportado());
+  }, [codigo]);
   useEffect(puxar, [codigo, recarregar]);
   useEffect(() => {
     if (!c) return;
@@ -43,6 +58,11 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
 
   const entrar = async () => {
     setEntrando(true); setAviso("");
+    // a permissão vem antes de entrar: assim o endpoint já sobe junto do nome
+    if (querAviso && temPush && c?.horario) {
+      const p = await ativarPush(c.horario);
+      if (!p.ok) setAviso(mensagemPush(p.erro));
+    }
     const res = await entrarNoCirculo(codigo, nome.trim());
     setEntrando(false);
     if (!res.ok) {
@@ -98,6 +118,15 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
           <input value={nome} placeholder="Rafael" maxLength={40}
             onChange={(e) => setNome(e.target.value)} />
         </div>
+        {c.horario && temPush && (
+          <div className="row">
+            <div>
+              Avisar às {c.horario}
+              <small>uma notificação quando o grupo começar</small>
+            </div>
+            <Switch on={querAviso} onToggle={() => setQuerAviso(!querAviso)} />
+          </div>
+        )}
         <button className="card dest" onClick={entrar} disabled={entrando || nome.trim().length < 2}>
           <div><div className="t">{entrando ? "Entrando..." : "Entrar no grupo"}</div>
             <div className="d">seu nome fica só entre os {c.membros.length} do grupo</div></div>
@@ -131,6 +160,19 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
             {!c.rezaHoje && " · hoje o grupo não reza"}
           </p>
         </div>
+      )}
+
+      {c.horario && temPush && !c.sou.aviso && (
+        <button className="card" disabled={ligandoAviso} onClick={async () => {
+          setLigandoAviso(true); setAviso("");
+          const res = await ativarAvisoDaSala(codigo, c.sou.nome ?? "", c.horario!);
+          setLigandoAviso(false);
+          if (res.ok) puxar(); else setAviso(res.aviso);
+        }}>
+          <div><div className="t">{ligandoAviso ? "Ligando..." : `Avisar às ${c.horario}`}</div>
+            <div className="d">sem isso você não recebe o lembrete do grupo</div></div>
+          <div className="seta">🔔</div>
+        </button>
       )}
 
       {c.puxador && (
@@ -188,6 +230,26 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
           <div className="d">aparece com seu nome, só para os {c.membros.length} daqui</div></div>
         <div className="seta">+</div>
       </button>
+
+      <div className="sect">Mural do mês</div>
+      <button className="card" onClick={async () => {
+        const r = await compartilharMural({
+          nome: c.nome || "Nosso grupo",
+          codigo: c.codigo,
+          sequencia: c.sequencia,
+          ref: c.mes.ref,
+          rezas: c.mes.rezas,
+          dias: c.mes.dias,
+          placar: c.mes.placar,
+        });
+        setCompart(r === "baixado" ? "Imagem salva no aparelho" : r === "erro" ? "Não deu para gerar" : "");
+        setTimeout(() => setCompart(""), 2800);
+      }}>
+        <div><div className="t">Compartilhar o mural</div>
+          <div className="d">{c.mes.rezas} {c.mes.rezas === 1 ? "reza" : "rezas"} do grupo este mês · leva o código do convite</div></div>
+        <div className="seta">⤴</div>
+      </button>
+      {compart && <div className="nota">{compart}</div>}
 
       {!editHora ? (
         <button className="card" onClick={() => setEditHora(true)}>

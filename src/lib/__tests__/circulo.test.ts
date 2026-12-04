@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaLocal, puxadorDoDia, sequencia } from "../circulo";
+import { diaLocal, mesDoGrupo, puxadorDoDia, sequencia } from "../circulo";
 
 describe("diaLocal", () => {
   it("usa o fuso do grupo, não o UTC", () => {
@@ -59,5 +59,47 @@ describe("puxadorDoDia", () => {
 
   it("devolve nulo no grupo vazio", () => {
     expect(puxadorDoDia([], "2026-12-04")).toBeNull();
+  });
+});
+
+describe("mesDoGrupo", () => {
+  const membros = [
+    { anon: "a", nome: "Rafael" },
+    { anon: "b", nome: "Ana" },
+    { anon: "c", nome: "Pedro" },
+  ];
+  const rezas = [
+    { anon: "a", dia: "2026-12-01" },
+    { anon: "a", dia: "2026-12-02" },
+    { anon: "b", dia: "2026-12-02" },
+    { anon: "a", dia: "2026-11-30" }, // mês anterior: fica fora
+  ];
+
+  it("soma só as rezas do mês pedido", () => {
+    const m = mesDoGrupo(rezas, membros, "2026-12");
+    expect(m.rezas).toBe(3);
+    expect(m.dias).toBe(2);
+  });
+
+  it("ordena o placar do maior para o menor", () => {
+    const m = mesDoGrupo(rezas, membros, "2026-12");
+    expect(m.placar.map((p) => p.nome)).toEqual(["Rafael", "Ana", "Pedro"]);
+    expect(m.placar[0].dias).toBe(2);
+  });
+
+  it("inclui quem não rezou, com zero", () => {
+    const m = mesDoGrupo(rezas, membros, "2026-12");
+    expect(m.placar.find((p) => p.nome === "Pedro")?.dias).toBe(0);
+  });
+
+  it("desempata por nome", () => {
+    const m = mesDoGrupo([{ anon: "b", dia: "2026-12-01" }, { anon: "c", dia: "2026-12-01" }], membros, "2026-12");
+    expect(m.placar.slice(0, 2).map((p) => p.nome)).toEqual(["Ana", "Pedro"]);
+  });
+
+  it("devolve mês vazio sem reza nenhuma", () => {
+    const m = mesDoGrupo([], membros, "2026-12");
+    expect(m).toMatchObject({ rezas: 0, dias: 0 });
+    expect(m.placar.every((p) => p.dias === 0)).toBe(true);
   });
 });

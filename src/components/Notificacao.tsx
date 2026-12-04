@@ -3,12 +3,7 @@ import { useEffect, useState } from "react";
 import { horaCheia, horaPreferida } from "@/lib/store";
 import type { Cfg } from "@/lib/store";
 import Switch from "./Switch";
-
-const b64 = (s: string) => {
-  const pad = "=".repeat((4 - (s.length % 4)) % 4);
-  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
-};
+import { ativarPush, desativarPush, mensagemPush, pushSuportado } from "@/lib/push";
 
 export default function Notificacao({ cfg, salvar }: { cfg: Cfg; salvar: (p: Partial<Cfg>) => void }) {
   const [erro, setErro] = useState<string | null>(null);
@@ -17,56 +12,21 @@ export default function Notificacao({ cfg, salvar }: { cfg: Cfg; salvar: (p: Par
   const [sugestao, setSugestao] = useState<{ hora: number; n: number; total: number } | null>(null);
 
   useEffect(() => {
-    setSuportado("serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+    setSuportado(pushSuportado());
     setSugestao(horaPreferida());
   }, []);
 
   const ligar = async () => {
     setOcupado(true); setErro(null);
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") { setErro("Permissão negada nas configurações do aparelho."); return; }
-
-      const rc = await fetch("/api/push/chave").then((r) => r.json()) as { chave: string | null };
-      if (!rc.chave) { setErro("Servidor sem chave VAPID configurada."); return; }
-
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: b64(rc.chave) as unknown as BufferSource,
-      });
-      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh: string; auth: string } };
-      const r = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          subscription: { endpoint: j.endpoint, keys: j.keys },
-          hora: cfg.hora,
-          angelus: cfg.angelus,
-          tzOffset: new Date().getTimezoneOffset(),
-        }),
-      });
-      if (!r.ok) { setErro("Não foi possível salvar no servidor."); return; }
-      salvar({ notif: true });
-    } catch {
-      setErro("Falhou ao ativar. Tente de novo.");
-    } finally { setOcupado(false); }
+    const res = await ativarPush(cfg.hora, cfg.angelus);
+    setOcupado(false);
+    if (!res.ok) { setErro(mensagemPush(res.erro)); return; }
+    salvar({ notif: true });
   };
 
   const desligar = async () => {
     setOcupado(true);
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        }).catch(() => {});
-        await sub.unsubscribe().catch(() => {});
-      }
-    } catch {}
+    await desativarPush();
     salvar({ notif: false });
     setOcupado(false);
   };
