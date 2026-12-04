@@ -379,3 +379,33 @@ export async function definirHorario(
     return { ok: false, erro: "erro" };
   } catch { return { ok: false, erro: "erro" }; }
 }
+
+export type RespostaChamada = "ok" | "cedo" | "ninguem" | "sem_vapid" | "nao_membro" | "erro";
+
+/** Toca o grupo: "estou entrando". A sala segura uma chamada a cada 10 min. */
+export async function chamarGrupo(codigo: string): Promise<RespostaChamada> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/chamar`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    if (r.ok) return "ok";
+    if (r.status === 429) return "cedo";
+    if (r.status === 403) return "nao_membro";
+    if (r.status === 503) return "sem_vapid";
+    if (r.status === 409) return "ninguem";
+    return "erro";
+  } catch { return "erro"; }
+}
+
+export type PedidoDaSala = { id: string; nome: string; texto: string; rezada: number };
+
+/** Um pedido do grupo para rezar dentro do terço, como faz a corrente. */
+export async function sortearPedidoDaSala(codigo: string): Promise<PedidoDaSala | null> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/pedidos/sortear?anon=${encodeURIComponent(anonId())}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    return ((await r.json()) as { pedido: PedidoDaSala | null }).pedido;
+  } catch { return null; }
+}

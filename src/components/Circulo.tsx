@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Circulo as EstadoCirculo, lerCirculo, entrarNoCirculo, sairDoCirculo, lerNome,
   pedirNaSala, rezeiPorPedido, encerrarPedido, definirHorario, lerChave, guardarChave,
-  ativarAvisoDaSala,
+  ativarAvisoDaSala, chamarGrupo,
 } from "@/lib/grupoClient";
 import { ativarPush, mensagemPush, pushSuportado } from "@/lib/push";
 import { compartilharMural } from "@/lib/card";
@@ -21,6 +21,7 @@ const NOMES_DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
  */
 export default function Circulo({ codigo, recarregar }: { codigo: string; recarregar: number }) {
   const r = useRouter();
+  const qs = useSearchParams();
   const [c, setC] = useState<EstadoCirculo | null>(null);
   const [nome, setNome] = useState("");
   const [entrando, setEntrando] = useState(false);
@@ -36,6 +37,8 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
   const [temPush, setTemPush] = useState(true);
   const [ligandoAviso, setLigandoAviso] = useState(false);
   const [compart, setCompart] = useState("");
+  const [chamando, setChamando] = useState(false);
+  const muralAberto = useRef(false);
 
   const [editHora, setEditHora] = useState(false);
   const [hora, setHora] = useState("20:00");
@@ -87,6 +90,42 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
   const rezei = async (id: string) => {
     setRezados((v) => [...v, id]);
     if (await rezeiPorPedido(codigo, id)) puxar();
+  };
+
+  const mural = async () => {
+    if (!c) return;
+    const res = await compartilharMural({
+      nome: c.nome || "Nosso grupo",
+      codigo: c.codigo,
+      sequencia: c.sequencia,
+      ref: c.mes.ref,
+      rezas: c.mes.rezas,
+      dias: c.mes.dias,
+      placar: c.mes.placar,
+    });
+    setCompart(res === "baixado" ? "Imagem salva no aparelho" : res === "erro" ? "Não deu para gerar" : "");
+    setTimeout(() => setCompart(""), 2800);
+  };
+
+  // o push do fim de mês abre a sala com ?mural=1: a imagem sai sem mais toques
+  useEffect(() => {
+    if (!c?.sou.membro || muralAberto.current || qs.get("mural") !== "1") return;
+    muralAberto.current = true;
+    void mural();
+  }, [c?.sou.membro, qs]);
+
+  const chamar = async () => {
+    setChamando(true); setAviso("");
+    const res = await chamarGrupo(codigo);
+    setChamando(false);
+    setAviso(
+      res === "ok" ? "O grupo foi avisado."
+      : res === "cedo" ? "O grupo já foi chamado nos últimos 10 minutos."
+      : res === "ninguem" ? "Ninguém do grupo tem o aviso ligado ainda."
+      : res === "sem_vapid" ? "O servidor está sem as chaves de notificação."
+      : "Não deu para avisar agora.",
+    );
+    setTimeout(() => setAviso(""), 3500);
   };
 
   const salvarHora = async () => {
@@ -188,6 +227,12 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
         <div className="seta">›</div>
       </button>
 
+      <button className="card" onClick={chamar} disabled={chamando}>
+        <div><div className="t">{chamando ? "Avisando..." : "Estou entrando"}</div>
+          <div className="d">toca o celular do grupo para rezarem junto agora</div></div>
+        <div className="seta">📣</div>
+      </button>
+
       <div className="sect">Quem está no grupo</div>
       {c.membros.map((m) => (
         <div className="row" key={m.anon}>
@@ -232,19 +277,7 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
       </button>
 
       <div className="sect">Mural do mês</div>
-      <button className="card" onClick={async () => {
-        const r = await compartilharMural({
-          nome: c.nome || "Nosso grupo",
-          codigo: c.codigo,
-          sequencia: c.sequencia,
-          ref: c.mes.ref,
-          rezas: c.mes.rezas,
-          dias: c.mes.dias,
-          placar: c.mes.placar,
-        });
-        setCompart(r === "baixado" ? "Imagem salva no aparelho" : r === "erro" ? "Não deu para gerar" : "");
-        setTimeout(() => setCompart(""), 2800);
-      }}>
+      <button className="card" onClick={mural}>
         <div><div className="t">Compartilhar o mural</div>
           <div className="d">{c.mes.rezas} {c.mes.rezas === 1 ? "reza" : "rezas"} do grupo este mês · leva o código do convite</div></div>
         <div className="seta">⤴</div>

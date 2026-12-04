@@ -16,7 +16,7 @@ import Tema from "@/components/Tema";
 import Tour, { PassoTour, jaViu } from "@/components/Tour";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
-import { pingGrupo, sairDaSala, registrarReza } from "@/lib/grupoClient";
+import { pingGrupo, sairDaSala, registrarReza, sortearPedidoDaSala, PedidoDaSala } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
@@ -57,6 +57,9 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const diaNov = useRef(1);
   const diaSaz = useRef(1);
   const [corrente, setCorrente] = useState<IntencaoPublica | null>(null);
+  // pedido do próprio grupo: tem nome e vem antes da corrente de estranhos
+  const [pedidoSala, setPedidoSala] = useState<PedidoDaSala | null>(null);
+  const buscouPedidoSala = useRef(false);
   const [fim, setFim] = useState<{ aves: number; dias: number } | null>(null);
   const [compart, setCompart] = useState("");
   const [denunciada, setDenunciada] = useState(false);
@@ -168,6 +171,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
 
   const podeCorrente = mostraCorrente(cfg);
 
+  // o pedido do grupo entra na 2ª dezena e a corrente de estranhos na 3ª: são
+  // dois pedidos por terço, cada um no seu lugar, sem competir pela tela
+  useEffect(() => {
+    if (!sala || buscouPedidoSala.current) return;
+    if (dev !== "terco" || !p || p.dez !== 2) return;
+    buscouPedidoSala.current = true;
+    sortearPedidoDaSala(sala).then(setPedidoSala).catch(() => {});
+  }, [sala, dev, p]);
+
   useEffect(() => {
     if (!podeCorrente || buscouCorrente.current) return;
     if (dev !== "terco" || !p || p.dez !== 3) return;
@@ -262,6 +274,11 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div className="puxa">puxa <b>{quemPuxa(familia, p.dez)}</b></div>
         )}
         {intencao && <div className="intencao">por {intencao}</div>}
+        {pedidoSala && p.dez === 2 && (
+          <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
+            {pedidoSala.nome} pediu: {pedidoSala.texto}
+          </div>
+        )}
         {corrente && podeCorrente && p.dez === 3 && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14 }}>
             <div className="intencao" style={{ borderStyle: "dashed", marginTop: 0 }}>

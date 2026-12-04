@@ -46,6 +46,10 @@ model Sala {
   /// Dias da semana em que o grupo reza: dígitos de 0 (domingo) a 6
   dias      String      @default("0123456")
   avisadaEm DateTime?
+  /// último "estou entrando" disparado: segura o toque para não virar spam
+  chamadoEm DateTime?
+  /// último mural de fim de mês enviado ao grupo
+  muralEm   DateTime?
   presencas Presenca[]
   membros   Membro[]
   rezas     RezaSala[]

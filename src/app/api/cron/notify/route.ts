@@ -6,7 +6,7 @@ import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
 import { VELAS, diaAdventoDe } from "@/lib/advento";
 import { NOVENA_NATAL } from "@/lib/sazonais";
 import { limpar } from "@/lib/limpeza";
-import { avisarHorarios } from "@/lib/avisoSala";
+import { avisarHorarios, avisarMurais } from "@/lib/avisoSala";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +40,11 @@ export async function GET(req: Request) {
   // aviso do horário combinado das salas de círculo. Fica fora do laço das
   // inscrições porque é por sala, não por aparelho. Com ?todos=1 (cron 1x/dia
   // do Hobby) não sai: cairia na hora errada para todo mundo.
-  const salas = new URL(req.url).searchParams.get("todos") === "1"
-    ? { enviados: 0, salas: 0, removidos: 0 }
-    : await avisarHorarios(agora).catch(() => ({ enviados: 0, salas: 0, removidos: 0 }));
+  const umaVezAoDia = new URL(req.url).searchParams.get("todos") === "1";
+  const vazio = { enviados: 0, salas: 0, removidos: 0 };
+  const salas = umaVezAoDia ? vazio : await avisarHorarios(agora).catch(() => vazio);
+  // mural do mês que fechou, no primeiro dia do mês
+  const murais = umaVezAoDia ? vazio : await avisarMurais(agora).catch(() => vazio);
 
   // ?todos=1 ignora o horário escolhido e envia para todo mundo.
   // Serve ao cron 1x/dia do plano Hobby da Vercel; de hora em hora, use o GitHub Actions.
@@ -122,5 +124,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas });
+  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas, murais });
 }

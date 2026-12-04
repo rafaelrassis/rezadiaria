@@ -54,7 +54,9 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
 | **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
 | **Sala do grupo** (família, círculo) — convite por link, membros com nome, horário combinado com aviso, sequência do grupo, pedidos internos e puxador da vez | sim |
-| **Mural do mês do grupo** — imagem com a sequência, o placar do mês e o código do convite | sim |
+| **Mural do mês do grupo** — imagem com a sequência, o placar do mês e o código do convite, e push no dia 1º com ela pronta | sim |
+| **"Estou entrando"** — toca o celular do grupo para rezarem juntos agora | sim |
+| **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
 Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
 
@@ -153,6 +155,18 @@ Em cima disso, duas coisas que fazem o grupo voltar mais que o horário:
 - **Mural do mês** — imagem com a sequência, o placar de quem rezou quantos dias e o
   código da sala. É o convite saindo do grupo: quem recebe o mural no WhatsApp já tem
   o código para entrar.
+
+Três coisas fecham o ciclo do grupo:
+
+- **"Estou entrando"** — um toque avisa o celular de todo mundo que alguém abriu a sala
+  agora. Resolve o impasse de ninguém querer entrar primeiro. A sala segura uma chamada
+  a cada 10 minutos (`chamadoEm`), senão o botão vira spam.
+- **O pedido do grupo entra na reza** — na **2ª dezena** aparece o pedido de outro
+  membro, com nome; a corrente de estranhos continua na 3ª. São dois pedidos por terço,
+  cada um no seu lugar. O sorteio devolve o pedido **menos rezado**, para a atenção se
+  espalhar em vez de ficar toda no mais recente.
+- **Mural automático no dia 1º** — o push de fim de mês abre a sala em `?mural=1` e a
+  imagem sai sem mais nenhum toque. Mês sem reza nenhuma não gera mural.
 
 A permissão de notificação é pedida **na própria tela do convite**, antes de entrar,
 porque é ali que o aviso do horário faz sentido — quem entra sem ela não receberia
