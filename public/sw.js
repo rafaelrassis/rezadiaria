@@ -27,6 +27,11 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
 
+  // Medição da Vercel: o nome não tem hash de build e não serve para nada
+  // offline. Deixa passar direto — no cache-first abaixo um script velho
+  // ficaria preso para sempre.
+  if (u.pathname.startsWith("/_vercel/")) return;
+
   // API: rede, e uma resposta de offline quando não houver
   if (u.pathname.startsWith("/api/")) {
     e.respondWith(

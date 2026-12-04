@@ -51,6 +51,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <RegistrarSW />
+        {/*
+          Web Analytics da Vercel: conta visitas por rota, sem cookie e sem id
+          de pessoa. Serve para saber quantos chegam e quais devoções abrem —
+          /rezar/terco contra /rezar/misericordia. Não diz quantos terminam a
+          reza: o fim é estado de cliente, não troca de rota, e evento próprio
+          exige plano pago. Se essa conta importar, o caminho é um endpoint
+          nosso gravando um contador no Postgres que já existe.
+
+          Entra como script e não como @vercel/analytics de propósito: o pacote
+          arrasta peers de svelte que batem com o vite do vitest, e o build da
+          Vercel roda npm install puro — quebraria o deploy por causa de duas
+          linhas de medição.
+        */}
+        <script defer src="/_vercel/insights/script.js" />
       </body>
     </html>
   );
