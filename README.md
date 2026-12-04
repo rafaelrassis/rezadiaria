@@ -49,7 +49,7 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Corrente de intenções** — pedido anônimo rezado por outra pessoa, com filtro e denúncia | sim |
 | **Lembrete diário por notificação** | sim |
 | **Angelus** às 6h, 12h e 18h, opcional | sim |
-| **Cópia do histórico por código de 6 letras** | sim |
+| **Cópia do histórico por código de 10 letras** | sim |
 | **"Rezaram pelo seu pedido"** — o retorno de quem pediu oração | sim |
 | **Rezar em grupo** (sala por código, quem está rezando agora, em tempo real por SSE) | sim |
 | **Sala fixa de paróquia** — código permanente e intenção do dia trocada por chave | sim |
@@ -69,7 +69,7 @@ npm run dev              # http://localhost:3000
 ```bash
 npm run vapid            # gera VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / CRON_SECRET
 # cole no .env, junto com a DATABASE_URL
-npm run db:push          # cria as tabelas
+npm run db:deploy        # aplica as migrações (cria as tabelas)
 ```
 
 Na Vercel: adicione as mesmas variáveis em Settings → Environment Variables.
@@ -164,7 +164,7 @@ linhas, o bastante para anos.
 O app não tem conta, então streak, registro e marcos moram no `localStorage` —
 trocar de celular ou limpar o navegador apagava tudo. `/backup` resolve de dois jeitos:
 
-- **Código de 6 letras** (precisa de banco): sobe dias rezados, registro e ajustes.
+- **Código de 10 letras** (precisa de banco): sobe dias rezados, registro e ajustes. Códigos antigos de 6 continuam resgatáveis, e são trocados por um de 10 no primeiro uso.
   **Intenção escrita à mão não sobe.** É texto pessoal sobre gente doente e gente que
   morreu; isso fica no aparelho. Quem quiser levar tudo usa o arquivo.
 - **Arquivo JSON** (sem banco, offline): leva tudo, intenções incluídas, e fica com a
@@ -347,9 +347,10 @@ Alvos são marcados com `data-tour="..."`. Setas, Enter e Esc funcionam.
 
 1. Gravar os MP3 de `public/audio/` com voz de verdade (maior ganho de todos — a
    estrutura e o `npm run vozes` já estão prontos)
-2. Terço cantado (Ave Maria entre as dezenas)
-3. Ofício de Nossa Senhora
-4. Versionar o schema com `prisma migrate` — hoje é `db:push`, sem histórico
-5. Gravador de voz dentro do app, para a pessoa gravar a voz da mãe ou da avó sem
+2. **Espanhol**: o app é quase todo texto em `oracoes.ts`; é o maior salto de
+   alcance por esforço que existe aqui
+3. Freio de tentativas no banco: hoje é um `Map` na memória da instância e, em
+   serverless, cada lambda tem o seu contador
+4. Gravador de voz dentro do app, para a pessoa gravar a voz da mãe ou da avó sem
    passar por ffmpeg e commit
-6. Ofício de Nossa Senhora e terço cantado
+5. `/api/liturgia` como feed público (JSON + ICS) para paróquias e outros apps

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COMPRIMENTO,
@@ -7,6 +8,7 @@ import {
   identificar,
   normalizarCodigo,
   novoCodigo,
+  precisaTrocar,
 } from "../codigo";
 
 /** Chave nova por teste: o contador de tentativas é um Map de módulo. */
@@ -131,5 +133,33 @@ describe("identificar", () => {
   it("sem cabeçalho nenhum, devolve um valor — nunca undefined", () => {
     expect(identificar(req({}))).toBe("desconhecido");
     expect(identificar(req({ "x-forwarded-for": "" }))).toBe("desconhecido");
+  });
+});
+
+describe("precisaTrocar", () => {
+  it("marca os códigos curtos, feitos com Math.random antes da correção", () => {
+    expect(precisaTrocar("ABC123")).toBe(true);
+    expect(precisaTrocar("ABC12345")).toBe(true);
+  });
+
+  it("não mexe em código já no comprimento novo", () => {
+    expect(precisaTrocar(novoCodigo())).toBe(false);
+    expect(precisaTrocar("ABCDEFGHJK")).toBe(false);
+  });
+});
+
+describe("a cópia da validação na tela de backup", () => {
+  // /backup é componente de cliente e não pode importar lib/codigo.ts, que usa
+  // o crypto do Node. As duas linhas repetidas lá têm de bater com estas.
+  const tela = readFileSync(
+    new URL("../../app/backup/page.tsx", import.meta.url), "utf8",
+  );
+
+  it("usa o mesmo comprimento do servidor", () => {
+    expect(tela).toContain(`const COMPRIMENTO = ${COMPRIMENTO};`);
+  });
+
+  it("usa a mesma faixa aceita pelo servidor", () => {
+    expect(tela).toContain("/^[A-Z0-9]{6,12}$/");
   });
 });

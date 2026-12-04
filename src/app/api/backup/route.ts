@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
-import { codigoValido, normalizarCodigo, novoCodigo } from "@/lib/codigo";
+import { codigoValido, normalizarCodigo, novoCodigo, precisaTrocar } from "@/lib/codigo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,15 +30,27 @@ export async function POST(req: Request) {
     const atual = await db().backup.findUnique({ where: { codigo } });
     if (!atual) return NextResponse.json({ erro: "nao_encontrado" }, { status: 404 });
     if (atual.anon !== anon) return NextResponse.json({ erro: "nao_e_seu" }, { status: 403 });
+
+    // aparelho que ainda carrega um código fraco troca na próxima gravação
+    if (precisaTrocar(codigo)) {
+      for (let t = 0; t < 6; t++) {
+        const novo = novoCodigo();
+        try {
+          await db().backup.update({ where: { codigo }, data: { dados, codigo: novo } });
+          return NextResponse.json({ codigo: novo, trocado: true });
+        } catch { /* colisão: tenta outro */ }
+      }
+    }
+
     await db().backup.update({ where: { codigo }, data: { dados } });
-    return NextResponse.json({ codigo });
+    return NextResponse.json({ codigo, trocado: false });
   }
 
   for (let t = 0; t < 6; t++) {
     const c = novoCodigo();
     try {
       await db().backup.create({ data: { codigo: c, dados, anon } });
-      return NextResponse.json({ codigo: c });
+      return NextResponse.json({ codigo: c, trocado: false });
     } catch { /* colisão: tenta outro */ }
   }
   return NextResponse.json({ erro: "codigo" }, { status: 500 });

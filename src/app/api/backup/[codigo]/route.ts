@@ -1,8 +1,29 @@
 import { NextResponse } from "next/server";
 import { db, temBanco } from "@/lib/prisma";
-import { codigoValido, esqueceTentativa, excedeuTentativas, identificar, normalizarCodigo } from "@/lib/codigo";
+import {
+  codigoValido, esqueceTentativa, excedeuTentativas, identificar,
+  normalizarCodigo, novoCodigo, precisaTrocar,
+} from "@/lib/codigo";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Troca um código fraco por um de 10 no momento em que ele é usado.
+ * Quem acabou de acertar o código provou que a cópia é sua, então a troca não
+ * pede nada a ninguém: devolve o novo e a tela avisa para reanotar. Se a troca
+ * falhar (colisão improvável, banco ocupado), devolve o antigo — resgatar o
+ * histórico importa mais do que girar a chave.
+ */
+async function trocar(codigo: string): Promise<string> {
+  for (let t = 0; t < 6; t++) {
+    const novo = novoCodigo();
+    try {
+      await db().backup.update({ where: { codigo }, data: { codigo: novo } });
+      return novo;
+    } catch { /* colisão: tenta outro */ }
+  }
+  return codigo;
+}
 
 /** Resgata uma cópia pelo código. Sem conta: o código é a única chave. */
 export async function GET(req: Request, ctx: { params: Promise<{ codigo: string }> }) {
@@ -20,5 +41,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ codigo: string 
 
   let dados: unknown = null;
   try { dados = JSON.parse(b.dados); } catch {}
-  return NextResponse.json({ codigo: b.codigo, salvoEm: b.salvoEm, dados });
+
+  const trocado = precisaTrocar(b.codigo) ? await trocar(b.codigo) : b.codigo;
+
+  return NextResponse.json({
+    codigo: trocado,
+    trocado: trocado !== b.codigo,
+    salvoEm: b.salvoEm,
+    dados,
+  });
 }

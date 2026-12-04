@@ -19,10 +19,22 @@ export function novoCodigo(n = COMPRIMENTO): string {
   return s;
 }
 
-/** Aceita de 6 a 12 porque os códigos de 6 criados antes continuam valendo. */
+/**
+ * Aceita de 6 a 12 porque os códigos de 6 criados antes continuam valendo —
+ * mas só até serem usados: `precisaTrocar` marca os fracos, e quem resgatar
+ * ou regravar um deles recebe um código de 10 no lugar (ver api/backup).
+ */
 export const normalizarCodigo = (c: string) =>
   c.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
 export const codigoValido = (c: string) => /^[A-Z0-9]{6,12}$/.test(c);
+
+/**
+ * Código curto, dos gerados com `Math.random()` antes da correção. Fraco por
+ * dois motivos ao mesmo tempo: 6 caracteres dão ~1 bilhão de combinações e a
+ * sequência é previsível. Não dá para invalidar sem apagar o histórico de
+ * quem anotou o código num papel, então a troca acontece no primeiro uso.
+ */
+export const precisaTrocar = (c: string) => c.length < COMPRIMENTO;
 
 /**
  * Freio contra varredura, guardado na memória da instância.
