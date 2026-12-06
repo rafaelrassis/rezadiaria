@@ -244,6 +244,11 @@ mais de 20 min, elas rodam ali (`catchUp`, em `src/lib/rotinas.ts`). Dois caminh
 chegam nele: a leitura da sala, e o **pulso** (`/api/pulso`) que todo aparelho com o
 app aberto manda — este último porque a sala é a tela menos visitada e a home é onde
 está o tráfego. O cliente só pulsa de dez em dez minutos por aparelho.
+
+A rodada é **reivindicada numa consulta só** (`INSERT ... ON CONFLICT ... DO UPDATE
+WHERE em < limite RETURNING`): era ler-e-depois-escrever, e com o pulso de todo
+aparelho batendo no mesmo endpoint dois acessos simultâneos liam o marco velho e
+rodavam os dois. Quem perde a corrida não recebe linha de volta e desiste.
 O marco fica numa linha de `Execucao` e é reivindicado antes do trabalho, para dois
 acessos simultâneos não dispararem a rodada duas vezes. Isto **não substitui** o cron:
 se ninguém abrir o app, nada roda. Cobre o atraso, que é o caso comum.
@@ -258,6 +263,11 @@ O push só chega a quem ligou o aviso, e num grupo novo isso é quase ninguém. 
 puxador tem, na sala e dentro da própria reza, um **"Chamar no WhatsApp"**: um link
 `?sala=<codigo>&seguir=1` que abre já seguindo o passo dele. É o caminho que não
 depende de permissão de notificação nenhuma.
+
+Esse link circula, então ele chega a quem não é do grupo. A tela acompanha de qualquer
+jeito — mas a reza de uma visita não contaria para a sequência nem apareceria para os
+outros. Por isso a própria tela de reza pede o nome ali, em um toque, e a pessoa entra
+no grupo sem sair do terço.
 
 ### O painel da sala
 

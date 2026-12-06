@@ -38,7 +38,7 @@ export function vapid(): boolean {
   return true;
 }
 
-/** Marca que as rotinas rodaram agora. Chamado pelo cron e pelo catch-up. */
+/** Marca que as rotinas rodaram agora. Chamado pelo cron, que não disputa. */
 export async function marcarRodada(agora = new Date()): Promise<void> {
   await db().execucao.upsert({
     where: { nome: MARCO },
@@ -48,9 +48,30 @@ export async function marcarRodada(agora = new Date()): Promise<void> {
 }
 
 /**
+ * Reivindica a rodada numa única consulta, e devolve se ela é nossa.
+ *
+ * Era ler-e-depois-escrever: com o pulso de todo aparelho aberto batendo no
+ * mesmo endpoint, dois acessos no mesmo instante liam o marco velho e rodavam
+ * os dois. O `ON CONFLICT ... WHERE` resolve no banco — quem perde a corrida
+ * não recebe linha nenhuma de volta e desiste.
+ */
+async function reivindicar(agora: Date, limite: Date): Promise<boolean> {
+  const linhas = await db().$queryRaw<{ nome: string }[]>`
+    INSERT INTO "Execucao" ("nome", "em") VALUES (${MARCO}, ${agora})
+    ON CONFLICT ("nome") DO UPDATE SET "em" = ${agora}
+      WHERE "Execucao"."em" < ${limite}
+    RETURNING "nome"
+  `;
+  return linhas.length > 0;
+}
+
+/**
  * Todas as rotinas de sala, na ordem em que fazem sentido: primeiro marca o
  * puxador do dia, depois avisa — assim a marcação criada agora já sai no mesmo
  * ciclo quando a hora está perto.
+ *
+ * Quem chega pelo `catchUp` já reivindicou o marco; o cron chama direto e
+ * marca no fim, porque ele é o dono do relógio.
  */
 export async function rodarAvisos(agora = new Date()): Promise<Rodada> {
   const r = vazia();
@@ -77,10 +98,7 @@ export async function rodarAvisos(agora = new Date()): Promise<Rodada> {
 export async function catchUp(agora = new Date()): Promise<Rodada | null> {
   if (!vapid()) return null;
   try {
-    const marco: { em: Date } | null = await db().execucao.findUnique({ where: { nome: MARCO } });
-    if (marco && agora.getTime() - marco.em.getTime() < ATRASO_MS) return null;
-    // reivindica: quem perder a corrida vê o marco novo e desiste
-    await marcarRodada(agora);
+    if (!(await reivindicar(agora, new Date(agora.getTime() - ATRASO_MS)))) return null;
     return await rodarAvisos(agora);
   } catch { return null; }
 }

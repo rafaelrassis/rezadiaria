@@ -19,6 +19,7 @@ import Switch from "@/components/Switch";
 import {
   pingGrupo, sairDaSala, registrarReza, sortearPedidoDaSala, PedidoDaSala,
   mandarPasso, encerrarPuxada, ouvirPuxada, convidarParaSeguir,
+  lerCirculo, entrarNoCirculo, lerNome,
 } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
@@ -73,6 +74,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const [puxador, setPuxador] = useState<string | null>(null);
   const [perdeuPuxada, setPerdeuPuxada] = useState(false);
   /** o puxador pediu que só o aparelho dele fale (grupo na mesma sala) */
+  /** quem chegou pelo link do WhatsApp e ainda não é do grupo */
+  const [faltaEntrar, setFaltaEntrar] = useState(false);
+  const [nomeNovo, setNomeNovo] = useState("");
+  const [entrando, setEntrando] = useState(false);
   const [mudoPedido, setMudoPedido] = useState(false);
   const [soEuFalo, setSoEuFalo] = useState(false);
   const [falarMesmo, setFalarMesmo] = useState(false);
@@ -145,6 +150,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     window.addEventListener("pagehide", fechar);
     return () => { window.removeEventListener("pagehide", fechar); fechar(); };
   }, [puxando, sala]);
+
+  // o link ?seguir=1 circula no WhatsApp, então ele chega a quem não é do
+  // grupo. A tela acompanha de qualquer jeito, mas sem entrar a reza não conta
+  // para a sequência nem aparece para os outros: vale pedir o nome aqui.
+  useEffect(() => {
+    if (!seguindo || !sala) return;
+    setNomeNovo(lerNome(sala));
+    lerCirculo(sala).then((c) => { if (c?.privada) setFaltaEntrar(!c.sou.membro); }).catch(() => {});
+  }, [seguindo, sala]);
 
   // quem segue pega o passo do puxador pelo mesmo SSE da sala
   useEffect(() => {
@@ -325,6 +339,26 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
         {perdeuPuxada && (
           <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
             Alguém do grupo já estava puxando. Você está rezando no seu próprio passo.
+          </div>
+        )}
+        {faltaEntrar && (
+          <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}
+            onClick={(e) => e.stopPropagation()}>
+            Você está acompanhando como visita. Entre no grupo para a sua reza contar.
+            <div className="int" style={{ marginTop: 10 }}>
+              <input value={nomeNovo} placeholder="seu nome" maxLength={40}
+                onChange={(e) => setNomeNovo(e.target.value)} />
+            </div>
+            <button className="bt" style={{ flex: "none" }}
+              disabled={entrando || nomeNovo.trim().length < 2}
+              onClick={async () => {
+                setEntrando(true);
+                const res = await entrarNoCirculo(sala!, nomeNovo.trim());
+                setEntrando(false);
+                if (res.ok) setFaltaEntrar(false);
+              }}>
+              {entrando ? "Entrando..." : "Entrar no grupo"}
+            </button>
           </div>
         )}
         {calado && (
