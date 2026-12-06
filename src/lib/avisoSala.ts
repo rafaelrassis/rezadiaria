@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { db } from "@/lib/prisma";
+import { diaLocal, puxadorDoDia } from "@/lib/circulo";
 
 /**
  * Aviso do horário combinado das salas de círculo.
@@ -51,6 +52,15 @@ async function mandar(
     }
   }
   return { enviados, removidos };
+}
+
+/** Inscrições ativas de um membro só. */
+export async function inscricoesDoMembro(salaId: string, anon: string): Promise<Insc[]> {
+  const m = await db().membro.findUnique({
+    where: { salaId_anon: { salaId, anon } }, select: { endpoint: true },
+  });
+  if (!m?.endpoint) return [];
+  return db().inscricao.findMany({ where: { endpoint: m.endpoint, ativa: true } });
 }
 
 /** Inscrições ativas dos membros de uma sala, menos as de quem pediu. */
@@ -238,7 +248,7 @@ export function textoDaAgenda(quando: Date, agora: Date, horaLocal: string): str
 /** Avisa o grupo das conduções que estão para começar. */
 export async function avisarAgendas(agora = new Date()) {
   type Row = {
-    id: string; anon: string; nome: string; quando: Date; horaLocal: string;
+    id: string; anon: string; nome: string; quando: Date; horaLocal: string; auto: boolean;
     sala: { id: string; codigo: string; nome: string | null };
   };
   const agendas: Row[] = await db().agenda.findMany({
@@ -255,19 +265,32 @@ export async function avisarAgendas(agora = new Date()) {
 
   let enviados = 0, avisadas = 0, removidos = 0;
   for (const a of agendas) {
-    const inscricoes = await inscricoesDaSala(a.sala.id);
+    // a marcação automática avisa só o puxador ("é sua vez"); o grupo já
+    // recebe o aviso do horário combinado na hora cheia, e dois pushes para a
+    // mesma reza é barulho
+    const inscricoes = a.auto
+      ? await inscricoesDoMembro(a.sala.id, a.anon)
+      : await inscricoesDaSala(a.sala.id);
     // marca antes de desistir: sem inscrição, o aviso não vai sair nunca
     await db().agenda.update({ where: { id: a.id }, data: { avisadoEm: agora } }).catch(() => {});
     avisadas++;
     if (!inscricoes.length) continue;
 
-    const r = await mandar(inscricoes, {
-      title: `${a.nome} vai puxar o terço`,
-      body: textoDaAgenda(a.quando, agora, a.horaLocal),
-      url: `/grupo/${a.sala.codigo}`,
-      tag: `agenda-${a.sala.codigo}`,
-      urgente: true,
-    });
+    const r = await mandar(inscricoes, a.auto
+      ? {
+          title: "Hoje é sua vez de puxar",
+          body: `${textoDaAgenda(a.quando, agora, a.horaLocal)} O grupo segue o seu passo.`,
+          url: `/rezar/terco?sala=${a.sala.codigo}&puxar=1`,
+          tag: `agenda-${a.sala.codigo}`,
+          urgente: true,
+        }
+      : {
+          title: `${a.nome} vai puxar o terço`,
+          body: textoDaAgenda(a.quando, agora, a.horaLocal),
+          url: `/grupo/${a.sala.codigo}`,
+          tag: `agenda-${a.sala.codigo}`,
+          urgente: true,
+        });
     enviados += r.enviados; removidos += r.removidos;
   }
   return { enviados, agendas: avisadas, removidos };
@@ -334,4 +357,59 @@ export async function avisarSemanas(agora = new Date()) {
     }
   }
   return { enviados, salas: salasAvisadas, removidos };
+}
+
+/* ------------------------------------------- marcação do puxador da vez */
+
+/**
+ * Cria a marcação do puxador do dia nas salas com horário combinado.
+ *
+ * A rotação já dizia quem puxa hoje, mas isso só aparecia para quem abrisse a
+ * sala. Agora o dia dele vira uma marcação de verdade e ele recebe o aviso —
+ * é a diferença entre "está na sua vez" e ninguém puxar.
+ *
+ * `auto: true` faz o aviso ir só para ele; o grupo continua recebendo o aviso
+ * do horário combinado na hora cheia.
+ */
+export async function marcarPuxadorDoDia(agora = new Date()) {
+  const salas = await db().sala.findMany({
+    where: { privada: true, horario: { not: null } },
+    include: { membros: { orderBy: { entrouEm: "asc" } } },
+  });
+
+  let criadas = 0;
+  for (const sala of salas) {
+    if (sala.membros.length < 2) continue; // sozinho não há vez de ninguém
+    const hoje = diaLocal(sala.tzOffset, agora);
+    if (!sala.dias.includes(String(new Date(`${hoje}T12:00:00Z`).getUTCDay()))) continue;
+
+    const [h, m] = (sala.horario ?? "").split(":").map(Number);
+    // o instante combinado de hoje, de volta em UTC
+    const quando = new Date(Date.parse(`${hoje}T00:00:00Z`) + (h * 60 + m + sala.tzOffset) * 60000);
+    // antes da janela de aviso não faz sentido criar; depois da hora, já passou
+    const falta = quando.getTime() - agora.getTime();
+    if (falta > 90 * 60000 || falta < -5 * 60000) continue;
+
+    // alguém já marcou (na mão ou automático) perto dessa hora
+    const perto = await db().agenda.findFirst({
+      where: {
+        salaId: sala.id,
+        quando: { gte: new Date(quando.getTime() - 30 * 60000), lte: new Date(quando.getTime() + 30 * 60000) },
+      },
+    });
+    if (perto) continue;
+
+    type M = { anon: string; nome: string; entrouEm: Date };
+    const puxa = puxadorDoDia<M>(sala.membros as M[], hoje);
+    if (!puxa) continue;
+
+    await db().agenda.create({
+      data: {
+        salaId: sala.id, anon: puxa.anon, nome: puxa.nome,
+        quando, horaLocal: sala.horario!, auto: true,
+      },
+    }).catch(() => {});
+    criadas++;
+  }
+  return { criadas };
 }

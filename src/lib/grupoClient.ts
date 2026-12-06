@@ -248,6 +248,10 @@ export type MesDoGrupo = {
   placar: { nome: string; dias: number }[];
 };
 
+export type SemanaDoPainel = {
+  inicio: string; dias: number; rezas: number; conducoes: number;
+};
+
 export type AgendaPublica = {
   id: string; nome: string; quando: string; horaLocal: string; meu: boolean;
 };
@@ -266,6 +270,7 @@ export type Circulo = {
   mes: MesDoGrupo;
   conducoes: ConducaoPublica[];
   agenda: AgendaPublica[];
+  painel: SemanaDoPainel[];
 };
 
 /** Liga o aviso do horário: inscreve o push e amarra o endpoint ao membro. */

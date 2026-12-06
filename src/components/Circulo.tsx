@@ -9,6 +9,7 @@ import {
 import { ativarPush, mensagemPush, pushSuportado } from "@/lib/push";
 import { compartilharMural } from "@/lib/card";
 import Switch from "@/components/Switch";
+import PainelSala from "@/components/PainelSala";
 
 const NOMES_DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
@@ -311,6 +312,13 @@ export default function Circulo(
           <div className="d">aparece com seu nome, só para os {c.membros.length} daqui</div></div>
         <div className="seta">+</div>
       </button>
+
+      {c.painel.some((x) => x.rezas > 0) && (
+        <>
+          <div className="sect">As últimas semanas</div>
+          <PainelSala semanas={c.painel} />
+        </>
+      )}
 
       <div className="sect">Quem vai puxar</div>
       {!c.agenda.length && (

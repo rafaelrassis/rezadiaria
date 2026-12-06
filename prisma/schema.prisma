@@ -86,6 +86,14 @@ model Membro {
   @@index([salaId, entrouEm])
 }
 
+/// Relógio das rotinas que o cron externo dispara. Serve ao catch-up: quando o
+/// GitHub Actions atrasa e alguém abre a sala, os avisos saem na hora em vez de
+/// esperarem o próximo disparo.
+model Execucao {
+  nome String   @id
+  em   DateTime @updatedAt
+}
+
 /// "Vou puxar o terço às 20h": o compromisso de uma pessoa com o grupo, com
 /// aviso pouco antes da hora. Diferente do `horario` da sala, que é todo dia.
 model Agenda {
@@ -100,6 +108,9 @@ model Agenda {
   horaLocal String
   avisadoEm DateTime?
   criadaEm  DateTime @default(now())
+  /// criada pela rotação do puxador, não por alguém tocando no botão. O aviso
+  /// dela vai só para o puxador ("é sua vez"), não para o grupo todo.
+  auto      Boolean  @default(false)
 
   @@index([salaId, quando])
   @@index([quando, avisadoEm])

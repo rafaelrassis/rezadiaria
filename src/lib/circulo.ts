@@ -103,6 +103,57 @@ export type AgendaPublica = {
   meu: boolean;
 };
 
+/** Uma semana no painel: começo (segunda) e o que o grupo fez nela. */
+export type SemanaDoPainel = {
+  inicio: string;    // YYYY-MM-DD da segunda
+  dias: number;      // dias com reza de alguém
+  rezas: number;     // rezas somadas
+  conducoes: number; // terços puxados em voz
+};
+
+/** Segunda-feira da semana de um dia YYYY-MM-DD. */
+export function segundaDe(dia: string): string {
+  const d = new Date(`${dia}T00:00:00Z`);
+  // getUTCDay: 0 é domingo, e a semana do grupo começa na segunda
+  const recuo = (d.getUTCDay() + 6) % 7;
+  return new Date(d.getTime() - recuo * 86400000).toISOString().slice(0, 10);
+}
+
+/**
+ * Últimas `quantas` semanas, da mais antiga para a mais nova. Pura: é o que o
+ * painel desenha, e o dado já existia sem ninguém conseguir ver junto.
+ */
+export function painelSemanal(
+  rezas: { dia: string }[],
+  conducoes: { quando: string }[],
+  hoje: string,
+  quantas = 8,
+): SemanaDoPainel[] {
+  const base = segundaDe(hoje);
+  const semanas: SemanaDoPainel[] = [];
+  for (let k = quantas - 1; k >= 0; k--) {
+    const inicio = new Date(Date.parse(`${base}T00:00:00Z`) - k * 7 * 86400000).toISOString().slice(0, 10);
+    semanas.push({ inicio, dias: 0, rezas: 0, conducoes: 0 });
+  }
+  const porInicio = new Map(semanas.map((s) => [s.inicio, s]));
+  const diasVistos = new Map<string, Set<string>>();
+
+  for (const r of rezas) {
+    const s = porInicio.get(segundaDe(r.dia));
+    if (!s) continue;
+    s.rezas++;
+    const vistos = diasVistos.get(s.inicio) ?? new Set<string>();
+    vistos.add(r.dia);
+    diasVistos.set(s.inicio, vistos);
+  }
+  for (const c of conducoes) {
+    const s = porInicio.get(segundaDe(c.quando.slice(0, 10)));
+    if (s) s.conducoes++;
+  }
+  for (const s of semanas) s.dias = diasVistos.get(s.inicio)?.size ?? 0;
+  return semanas;
+}
+
 export type Circulo = {
   codigo: string;
   nome: string | null;
@@ -123,6 +174,8 @@ export type Circulo = {
   conducoes: ConducaoPublica[];
   /// próximas conduções marcadas
   agenda: AgendaPublica[];
+  /// últimas oito semanas, para o painel
+  painel: SemanaDoPainel[];
 };
 
 /**
@@ -144,7 +197,9 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       membros: { orderBy: { entrouEm: "asc" } },
       rezas: { orderBy: { dia: "desc" }, take: 400 },
       pedidos: { where: { ativa: true }, orderBy: { criadaEm: "desc" }, take: 20 },
-      puxadas: { where: { fimEm: { not: null } }, orderBy: { inicioEm: "desc" }, take: 5 },
+      // o painel olha oito semanas, então a leitura das conduções vai além
+      // das cinco que a lista mostra
+      puxadas: { orderBy: { inicioEm: "desc" }, take: 120 },
       agendas: { where: { quando: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { quando: "asc" }, take: 5 },
     },
   });
@@ -157,6 +212,16 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
   const agendas: AgendaRow[] = sala.agendas;
 
   const hoje = diaLocal(sala.tzOffset);
+
+  // o painel precisa de oito semanas inteiras, e a leitura de cima é limitada
+  // (grupo grande estoura 400 linhas em dois meses): janela própria, por data
+  const inicioPainel = segundaDe(
+    new Date(Date.parse(`${hoje}T00:00:00Z`) - 7 * 7 * 86400000).toISOString().slice(0, 10),
+  );
+  const rezasPainel: { dia: string }[] = await db().rezaSala.findMany({
+    where: { salaId: sala.id, dia: { gte: inicioPainel } },
+    select: { dia: true },
+  });
   const dias = new Set<string>(rezas.map((r) => r.dia));
   const hojeDe = new Set<string>(rezas.filter((r) => r.dia === hoje).map((r) => r.anon));
   const porPessoa = new Map<string, number>();
@@ -195,7 +260,12 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       meu: p.anon === anon,
     })),
     mes,
-    conducoes: puxadas.map((x) => ({
+    painel: painelSemanal(
+      rezasPainel,
+      puxadas.map((x) => ({ quando: x.inicioEm.toISOString() })),
+      hoje,
+    ),
+    conducoes: puxadas.filter((x) => x.fimEm).slice(0, 5).map((x) => ({
       nome: x.nome,
       quando: x.inicioEm.toISOString(),
       minutos: duracaoEmMinutos(x.inicioEm, x.fimEm),

@@ -60,6 +60,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Histórico de conduções** — quem puxou, por quantos minutos, quantos seguiram | sim |
 | **Condução agendada** — "vou puxar às 20h", com aviso ao grupo pouco antes | sim |
 | **Resumo semanal da sala** — domingo à noite, o que o grupo rezou na semana | sim |
+| **Vez do puxador marcada sozinha** — a rotação cria a condução do dia e avisa quem puxa | sim |
+| **Painel da sala** — oito semanas de reza do grupo em barras | sim |
 | **Prévia do convite** — o link da sala no WhatsApp mostra nome, sequência e código | sim |
 | **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
@@ -215,6 +217,12 @@ e o grupo recebe o aviso pouco antes. O cliente manda o instante em UTC, porque 
 que sabe o fuso. Duas conduções a menos de 30 min uma da outra na mesma sala são
 recusadas, e cada um marca no máximo três.
 
+**A vez do puxador se marca sozinha.** A rotação já dizia quem puxa hoje, mas isso só
+aparecia para quem abrisse a sala. Agora, nas salas com horário combinado, a vez dele
+vira uma marcação de verdade (`auto: true`) e **só ele** recebe o aviso ("hoje é sua vez
+de puxar"), com o link que já abre conduzindo. O grupo continua recebendo o aviso do
+horário na hora cheia — dois pushes para a mesma reza seria barulho.
+
 Por causa disso o cron passou de **1x por hora para 4x** (`5,20,35,50 * * * *`): com
 uma hora de passo não existe "aviso pouco antes". Rodar 4x mais não duplica nada —
 cada aviso já tinha a sua trava (`enviadaEm` por dia, `avisadaEm` por dia, `semanaEm`
@@ -222,9 +230,28 @@ por semana, `muralEm` por mês, `avisadoEm` por marcação). A janela é larga d
 e tolerante do outro (20 min antes, 5 min depois) porque o GitHub Actions atrasa; o
 texto do aviso se ajusta (`textoDaAgenda`) em vez de prometer um futuro que já passou.
 
+**Catch-up oportunista.** O plano grátis da Vercel só tem cron 1x/dia, e o GitHub
+Actions atrasa quando quer — um aviso de "começa em 15 min" que sai 40 min depois não
+serve. Então **abrir uma sala também empurra o relógio**: se as rotinas não rodam há
+mais de 20 min, elas rodam ali, antes da resposta (`catchUp`, em `src/lib/rotinas.ts`).
+O marco fica numa linha de `Execucao` e é reivindicado antes do trabalho, para dois
+acessos simultâneos não dispararem a rodada duas vezes. Isto **não substitui** o cron:
+se ninguém abrir o app, nada roda. Cobre o atraso, que é o caso comum.
+
 **Resumo semanal.** Domingo às 19h locais, o grupo recebe quantos dias rezou, quanta
 gente e quem puxou. Mesma máquina do mural, recorte menor — semana sem reza não
 gera aviso.
+
+### O painel da sala
+
+Oito semanas em barras: a altura é quantos dias da semana alguém do grupo rezou (a
+linha pontilhada é a semana inteira), e o ponto dourado marca as semanas com terço
+puxado em voz. SVG escrito à mão — o app não carrega biblioteca de gráfico para
+desenhar oito retângulos, e assim o desenho herda a paleta do tema.
+
+A janela do painel é consultada por data, separada da leitura que alimenta a sequência
+e o mural: num grupo grande, dois meses de reza passam das 400 linhas daquela leitura e
+as semanas mais antigas sumiriam do gráfico.
 
 ### A prévia do convite
 

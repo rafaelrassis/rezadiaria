@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { diaLocal, duracaoEmMinutos, mesDoGrupo, puxadorDoDia, sequencia } from "../circulo";
+import {
+  diaLocal, duracaoEmMinutos, mesDoGrupo, painelSemanal, puxadorDoDia, segundaDe, sequencia,
+} from "../circulo";
 
 describe("diaLocal", () => {
   it("usa o fuso do grupo, não o UTC", () => {
@@ -117,5 +119,56 @@ describe("duracaoEmMinutos", () => {
 
   it("é zero quando a condução não fechou", () => {
     expect(duracaoEmMinutos(inicio, null)).toBe(0);
+  });
+});
+
+describe("segundaDe", () => {
+  it("leva qualquer dia para a segunda da semana", () => {
+    expect(segundaDe("2026-12-06")).toBe("2026-11-30"); // domingo → segunda anterior
+    expect(segundaDe("2026-11-30")).toBe("2026-11-30"); // segunda → ela mesma
+    expect(segundaDe("2026-12-05")).toBe("2026-11-30"); // sábado
+  });
+
+  it("atravessa a virada do mês", () => {
+    expect(segundaDe("2026-12-01")).toBe("2026-11-30");
+  });
+});
+
+describe("painelSemanal", () => {
+  const hoje = "2026-12-06"; // domingo; a semana começou em 30/11
+
+  it("devolve sempre o número de semanas pedido, da mais antiga à mais nova", () => {
+    const p = painelSemanal([], [], hoje, 8);
+    expect(p).toHaveLength(8);
+    expect(p[7].inicio).toBe("2026-11-30");
+    expect(p[0].inicio).toBe("2026-10-12");
+  });
+
+  it("conta rezas e dias distintos por semana", () => {
+    const p = painelSemanal(
+      [{ dia: "2026-12-01" }, { dia: "2026-12-01" }, { dia: "2026-12-03" }],
+      [], hoje, 8,
+    );
+    expect(p[7]).toMatchObject({ rezas: 3, dias: 2 });
+  });
+
+  it("marca as semanas com terço puxado", () => {
+    const p = painelSemanal(
+      [{ dia: "2026-12-02" }],
+      [{ quando: "2026-12-02T23:10:00.000Z" }, { quando: "2026-12-04T23:10:00.000Z" }],
+      hoje, 8,
+    );
+    expect(p[7].conducoes).toBe(2);
+  });
+
+  it("ignora o que cai fora da janela", () => {
+    const p = painelSemanal([{ dia: "2026-01-05" }], [], hoje, 8);
+    expect(p.every((s) => s.rezas === 0)).toBe(true);
+  });
+
+  it("separa semanas vizinhas", () => {
+    const p = painelSemanal([{ dia: "2026-11-29" }, { dia: "2026-11-30" }], [], hoje, 8);
+    expect(p[6].rezas).toBe(1);
+    expect(p[7].rezas).toBe(1);
   });
 });

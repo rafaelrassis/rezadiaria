@@ -6,7 +6,7 @@ import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
 import { VELAS, diaAdventoDe } from "@/lib/advento";
 import { NOVENA_NATAL } from "@/lib/sazonais";
 import { limpar } from "@/lib/limpeza";
-import { avisarAgendas, avisarHorarios, avisarMurais, avisarSemanas } from "@/lib/avisoSala";
+import { rodarAvisos } from "@/lib/rotinas";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +41,10 @@ export async function GET(req: Request) {
   // inscrições porque é por sala, não por aparelho. Com ?todos=1 (cron 1x/dia
   // do Hobby) não sai: cairia na hora errada para todo mundo.
   const umaVezAoDia = new URL(req.url).searchParams.get("todos") === "1";
-  const vazio = { enviados: 0, salas: 0, removidos: 0 };
-  const salas = umaVezAoDia ? vazio : await avisarHorarios(agora).catch(() => vazio);
-  // mural do mês que fechou, no primeiro dia do mês
-  const murais = umaVezAoDia ? vazio : await avisarMurais(agora).catch(() => vazio);
-  // resumo da semana, domingo à noite na hora local do grupo
-  const semanas = umaVezAoDia ? vazio : await avisarSemanas(agora).catch(() => vazio);
-  // conduções agendadas que estão para começar
-  const agendas = umaVezAoDia
-    ? { enviados: 0, agendas: 0, removidos: 0 }
-    : await avisarAgendas(agora).catch(() => ({ enviados: 0, agendas: 0, removidos: 0 }));
+  // horário combinado, mural, resumo semanal, marcação do puxador e conduções
+  // agendadas. Com ?todos=1 (cron 1x/dia do Hobby) não sai: cairia na hora
+  // errada para todo mundo.
+  const rodada = umaVezAoDia ? null : await rodarAvisos(agora);
 
   // ?todos=1 ignora o horário escolhido e envia para todo mundo.
   // Serve ao cron 1x/dia do plano Hobby da Vercel; de hora em hora, use o GitHub Actions.
@@ -130,5 +124,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas, murais, semanas, agendas });
+  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, rodada });
 }
