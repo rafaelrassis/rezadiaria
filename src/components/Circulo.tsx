@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Circulo as EstadoCirculo, lerCirculo, entrarNoCirculo, sairDoCirculo, lerNome,
   pedirNaSala, rezeiPorPedido, encerrarPedido, definirHorario, lerChave, guardarChave,
-  ativarAvisoDaSala, chamarGrupo, agendarPuxada, desmarcarPuxada,
+  ativarAvisoDaSala, chamarGrupo, agendarPuxada, desmarcarPuxada, pularAVez, convidarParaSeguir,
 } from "@/lib/grupoClient";
 import { ativarPush, mensagemPush, pushSuportado } from "@/lib/push";
 import { compartilharMural } from "@/lib/card";
@@ -239,16 +239,38 @@ export default function Circulo(
         <div className="lit">
           <h4>Hoje quem puxa é</h4>
           <p>{c.puxador}{c.puxador === c.sou.nome ? " — é você" : ""}</p>
+          {c.sou.pulouHoje ? (
+            <button className="bt" style={{ flex: "none", marginTop: 8 }}
+              onClick={async () => { await pularAVez(codigo, false); puxar(); }}>
+              Consigo hoje, sim
+            </button>
+          ) : c.puxador === c.sou.nome ? (
+            <button className="bt" style={{ flex: "none", marginTop: 8 }}
+              onClick={async () => { await pularAVez(codigo); puxar(); }}>
+              Hoje não vou poder
+            </button>
+          ) : null}
         </div>
       )}
 
       {puxada ? (
-        <button className="card dest"
-          onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}&seguir=1`)}>
-          <div><div className="t">{puxada.por} está puxando — entrar</div>
-            <div className="d">sua tela anda no mesmo passo que a dele</div></div>
-          <div className="seta">›</div>
-        </button>
+        <>
+          <button className="card dest"
+            onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}&seguir=1`)}>
+            <div><div className="t">{puxada.por} está puxando — entrar</div>
+              <div className="d">sua tela anda no mesmo passo que a dele</div></div>
+            <div className="seta">›</div>
+          </button>
+          <button className="card" onClick={async () => {
+            const res = await convidarParaSeguir(codigo, c.nome);
+            setCompart(res === "copiado" ? "Convite copiado" : res === "erro" ? "Não deu para copiar" : "");
+            setTimeout(() => setCompart(""), 2800);
+          }}>
+            <div><div className="t">Chamar no WhatsApp</div>
+              <div className="d">link que entra direto na reza — serve para quem não tem aviso ligado</div></div>
+            <div className="seta">⤴</div>
+          </button>
+        </>
       ) : (
         <button className="card dest"
           onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}&puxar=1`)}>

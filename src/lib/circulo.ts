@@ -24,10 +24,21 @@ export function sequencia(dias: Set<string>, hoje: string): number {
 /**
  * Quem puxa a reza hoje. Rotação pela ordem de entrada, trocando a cada dia:
  * dá um compromisso de nome a cada um sem precisar de ninguém organizando.
+ *
+ * `pularam` são os que passaram a vez hoje. A vez segue para o próximo da
+ * ordem em vez de ficar na mão de quem avisou que não pode — sem isso um
+ * "hoje não dá" trava a reza do grupo.
  */
-export function puxadorDoDia<T>(membros: T[], hoje: string): T | null {
+export function puxadorDoDia<T extends { anon?: string }>(
+  membros: T[], hoje: string, pularam: Set<string> = new Set(),
+): T | null {
   if (!membros.length) return null;
   const dias = Math.floor(new Date(`${hoje}T00:00:00Z`).getTime() / DIA);
+  for (let k = 0; k < membros.length; k++) {
+    const m = membros[(dias + k) % membros.length];
+    if (!m.anon || !pularam.has(m.anon)) return m;
+  }
+  // todos passaram a vez: a rotação volta ao normal, melhor que ninguém
   return membros[dias % membros.length];
 }
 
@@ -167,7 +178,7 @@ export type Circulo = {
   rezaramHoje: number;
   membros: MembroPublico[];
   puxador: string | null;
-  sou: { membro: boolean; nome: string | null; aviso: boolean };
+  sou: { membro: boolean; nome: string | null; aviso: boolean; pulouHoje: boolean };
   pedidos: PedidoPublico[];
   mes: MesDoGrupo;
   /// últimas conduções encerradas: é o que diz se a reza junto pegou
@@ -201,6 +212,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       // das cinco que a lista mostra
       puxadas: { orderBy: { inicioEm: "desc" }, take: 120 },
       agendas: { where: { quando: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { quando: "asc" }, take: 5 },
+      pulos: { orderBy: { dia: "desc" }, take: 30 },
     },
   });
   if (!sala) return null;
@@ -228,7 +240,10 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
   for (const r of rezas) porPessoa.set(r.anon, (porPessoa.get(r.anon) ?? 0) + 1);
 
   const eu = membros.find((m) => m.anon === anon) ?? null;
-  const puxa = puxadorDoDia<MembroRow>(membros, hoje);
+  const pularam = new Set<string>(
+    (sala.pulos as { anon: string; dia: string }[]).filter((x) => x.dia === hoje).map((x) => x.anon),
+  );
+  const puxa = puxadorDoDia<MembroRow>(membros, hoje, pularam);
 
   // o mês corrente alimenta o mural: é o recorte que cabe numa imagem
   const mes = mesDoGrupo(rezas, membros, hoje.slice(0, 7));
@@ -251,7 +266,10 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       dias: porPessoa.get(m.anon) ?? 0,
     })),
     puxador: puxa?.nome ?? null,
-    sou: { membro: !!eu, nome: eu?.nome ?? null, aviso: !!eu?.endpoint },
+    sou: {
+      membro: !!eu, nome: eu?.nome ?? null, aviso: !!eu?.endpoint,
+      pulouHoje: !!eu && pularam.has(eu.anon),
+    },
     pedidos: pedidos.map((p) => ({
       id: p.id,
       nome: p.nome,

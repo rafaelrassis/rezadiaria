@@ -18,7 +18,7 @@ import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, te
 import Switch from "@/components/Switch";
 import {
   pingGrupo, sairDaSala, registrarReza, sortearPedidoDaSala, PedidoDaSala,
-  mandarPasso, encerrarPuxada, ouvirPuxada,
+  mandarPasso, encerrarPuxada, ouvirPuxada, convidarParaSeguir,
 } from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
@@ -451,10 +451,21 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           </div>
         )}
         {puxando && (
-          <div className="row">
-            <div>Só este aparelho fala<small>para o grupo na mesma sala: os outros acompanham calados</small></div>
-            <Switch on={soEuFalo} onToggle={() => setSoEuFalo((v) => !v)} />
-          </div>
+          <>
+            <div className="row">
+              <div>Só este aparelho fala<small>para o grupo na mesma sala: os outros acompanham calados</small></div>
+              <Switch on={soEuFalo} onToggle={() => setSoEuFalo((v) => !v)} />
+            </div>
+            <button className="card" onClick={async () => {
+              const res = await convidarParaSeguir(sala!);
+              setCompart(res === "copiado" ? "Convite copiado" : res === "erro" ? "Não deu" : "");
+              setTimeout(() => setCompart(""), 2500);
+            }}>
+              <div><div className="t">Chamar no WhatsApp</div>
+                <div className="d">link que já entra seguindo a sua reza</div></div>
+              <div className="seta">⤴</div>
+            </button>
+          </>
         )}
         <div className="row">
           <div>Terço cantado<small>Ave, ave, ave Maria entre as dezenas</small></div>

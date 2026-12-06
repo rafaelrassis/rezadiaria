@@ -62,6 +62,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Resumo semanal da sala** — domingo à noite, o que o grupo rezou na semana | sim |
 | **Vez do puxador marcada sozinha** — a rotação cria a condução do dia e avisa quem puxa | sim |
 | **Painel da sala** — oito semanas de reza do grupo em barras | sim |
+| **Pular a vez** — "hoje não vou poder" passa a condução para o próximo da rotação | sim |
+| **Convite da condução por link** — chama no WhatsApp quem não tem aviso ligado | sim |
 | **Prévia do convite** — o link da sala no WhatsApp mostra nome, sequência e código | sim |
 | **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
@@ -217,6 +219,11 @@ e o grupo recebe o aviso pouco antes. O cliente manda o instante em UTC, porque 
 que sabe o fuso. Duas conduções a menos de 30 min uma da outra na mesma sala são
 recusadas, e cada um marca no máximo três.
 
+**Pular a vez.** "Hoje não vou poder" grava um `Pulo` do dia e a rotação segue para o
+**próximo da ordem** — não um sorteio, o vizinho. A marcação automática de quem pulou é
+apagada, e a do novo puxador nasce na rodada seguinte. Se todos pularem, a vez volta
+para o dono original: melhor ele do que ninguém. Dá para voltar atrás no mesmo dia.
+
 **A vez do puxador se marca sozinha.** A rotação já dizia quem puxa hoje, mas isso só
 aparecia para quem abrisse a sala. Agora, nas salas com horário combinado, a vez dele
 vira uma marcação de verdade (`auto: true`) e **só ele** recebe o aviso ("hoje é sua vez
@@ -232,8 +239,11 @@ texto do aviso se ajusta (`textoDaAgenda`) em vez de prometer um futuro que já 
 
 **Catch-up oportunista.** O plano grátis da Vercel só tem cron 1x/dia, e o GitHub
 Actions atrasa quando quer — um aviso de "começa em 15 min" que sai 40 min depois não
-serve. Então **abrir uma sala também empurra o relógio**: se as rotinas não rodam há
-mais de 20 min, elas rodam ali, antes da resposta (`catchUp`, em `src/lib/rotinas.ts`).
+serve. Então **qualquer tela aberta empurra o relógio**: se as rotinas não rodam há
+mais de 20 min, elas rodam ali (`catchUp`, em `src/lib/rotinas.ts`). Dois caminhos
+chegam nele: a leitura da sala, e o **pulso** (`/api/pulso`) que todo aparelho com o
+app aberto manda — este último porque a sala é a tela menos visitada e a home é onde
+está o tráfego. O cliente só pulsa de dez em dez minutos por aparelho.
 O marco fica numa linha de `Execucao` e é reivindicado antes do trabalho, para dois
 acessos simultâneos não dispararem a rodada duas vezes. Isto **não substitui** o cron:
 se ninguém abrir o app, nada roda. Cobre o atraso, que é o caso comum.
@@ -241,6 +251,13 @@ se ninguém abrir o app, nada roda. Cobre o atraso, que é o caso comum.
 **Resumo semanal.** Domingo às 19h locais, o grupo recebe quantos dias rezou, quanta
 gente e quem puxou. Mesma máquina do mural, recorte menor — semana sem reza não
 gera aviso.
+
+### Convidar para a condução por link
+
+O push só chega a quem ligou o aviso, e num grupo novo isso é quase ninguém. Então o
+puxador tem, na sala e dentro da própria reza, um **"Chamar no WhatsApp"**: um link
+`?sala=<codigo>&seguir=1` que abre já seguindo o passo dele. É o caminho que não
+depende de permissão de notificação nenhuma.
 
 ### O painel da sala
 

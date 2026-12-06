@@ -41,22 +41,45 @@ describe("sequencia", () => {
 });
 
 describe("puxadorDoDia", () => {
-  const grupo = ["Rafael", "Ana", "Pedro"];
+  const grupo = [{ anon: "a", nome: "Rafael" }, { anon: "b", nome: "Ana" }, { anon: "c", nome: "Pedro" }];
+  const nome = (d: string, pularam?: Set<string>) => puxadorDoDia(grupo, d, pularam)?.nome;
 
   it("troca de pessoa a cada dia", () => {
-    const a = puxadorDoDia(grupo, "2026-12-04");
-    const b = puxadorDoDia(grupo, "2026-12-05");
-    expect(a).not.toBe(b);
+    expect(nome("2026-12-04")).not.toBe(nome("2026-12-05"));
   });
 
   it("é o mesmo para todo mundo no mesmo dia", () => {
-    expect(puxadorDoDia(grupo, "2026-12-04")).toBe(puxadorDoDia([...grupo], "2026-12-04"));
+    expect(nome("2026-12-04")).toBe(puxadorDoDia([...grupo], "2026-12-04")?.nome);
   });
 
   it("dá a volta na lista em N dias", () => {
-    const tres = ["2026-12-04", "2026-12-05", "2026-12-06"].map((d) => puxadorDoDia(grupo, d));
+    const tres = ["2026-12-04", "2026-12-05", "2026-12-06"].map((d) => nome(d));
     expect(new Set(tres).size).toBe(3);
-    expect(puxadorDoDia(grupo, "2026-12-07")).toBe(puxadorDoDia(grupo, "2026-12-04"));
+    expect(nome("2026-12-07")).toBe(nome("2026-12-04"));
+  });
+
+  it("passa a vez para o próximo da ordem quando alguém pula", () => {
+    const dono = puxadorDoDia(grupo, "2026-12-04")!;
+    const outro = puxadorDoDia(grupo, "2026-12-04", new Set([dono.anon]))!;
+    expect(outro.anon).not.toBe(dono.anon);
+    // e é o vizinho na rotação, não um sorteio
+    const i = grupo.findIndex((m) => m.anon === dono.anon);
+    expect(outro.anon).toBe(grupo[(i + 1) % grupo.length].anon);
+  });
+
+  it("pula dois seguidos", () => {
+    const d = "2026-12-04";
+    const um = puxadorDoDia(grupo, d)!;
+    const i = grupo.findIndex((m) => m.anon === um.anon);
+    const dois = grupo[(i + 1) % grupo.length];
+    expect(puxadorDoDia(grupo, d, new Set([um.anon, dois.anon]))?.anon)
+      .toBe(grupo[(i + 2) % grupo.length].anon);
+  });
+
+  it("se todos pularam, mantém o dono da vez em vez de ninguém", () => {
+    const d = "2026-12-04";
+    const todos = new Set(grupo.map((m) => m.anon));
+    expect(puxadorDoDia(grupo, d, todos)?.anon).toBe(puxadorDoDia(grupo, d)?.anon);
   });
 
   it("devolve nulo no grupo vazio", () => {

@@ -400,7 +400,10 @@ export async function marcarPuxadorDoDia(agora = new Date()) {
     if (perto) continue;
 
     type M = { anon: string; nome: string; entrouEm: Date };
-    const puxa = puxadorDoDia<M>(sala.membros as M[], hoje);
+    const pulos: { anon: string }[] = await db().pulo.findMany({
+      where: { salaId: sala.id, dia: hoje }, select: { anon: true },
+    });
+    const puxa = puxadorDoDia<M>(sala.membros as M[], hoje, new Set(pulos.map((p) => p.anon)));
     if (!puxa) continue;
 
     await db().agenda.create({

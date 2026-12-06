@@ -10,6 +10,8 @@ const INTENCAO_DIAS = 90;
  * aberto para sempre e estragaria a conta de duração.
  */
 const PUXADA_ABERTA_MIN = 30;
+/** "Hoje não vou poder" só vale para o dia; uma semana é margem de sobra. */
+const PULO_DIAS = 7;
 
 /**
  * Nada apagava nada: `Presenca` recebe uma linha por pessoa por sala e só
@@ -18,9 +20,10 @@ const PUXADA_ABERTA_MIN = 30;
  */
 export async function limpar() {
   const agora = Date.now();
-  const [presencas, intencoes] = await Promise.all([
+  const [presencas, intencoes, pulos] = await Promise.all([
     db().presenca.deleteMany({ where: { vistoEm: { lt: new Date(agora - PRESENCA_DIAS * 86400000) } } }),
     db().intencao.deleteMany({ where: { criadaEm: { lt: new Date(agora - INTENCAO_DIAS * 86400000) } } }),
+    db().pulo.deleteMany({ where: { criadoEm: { lt: new Date(agora - PULO_DIAS * 86400000) } } }),
   ]);
 
   // fecha cada condução pendente no instante do último passo que ela recebeu
@@ -33,5 +36,8 @@ export async function limpar() {
     await db().puxada.update({ where: { id: p.id }, data: { fimEm: p.ultimoEm } }).catch(() => {});
   }
 
-  return { presencas: presencas.count, intencoes: intencoes.count, puxadas: abertas.length };
+  return {
+    presencas: presencas.count, intencoes: intencoes.count,
+    pulos: pulos.count, puxadas: abertas.length,
+  };
 }

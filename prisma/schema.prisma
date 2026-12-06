@@ -64,6 +64,7 @@ model Sala {
   presencas Presenca[]
   puxadas   Puxada[]
   agendas   Agenda[]
+  pulos     Pulo[]
   membros   Membro[]
   rezas     RezaSala[]
   pedidos   PedidoSala[]
@@ -84,6 +85,21 @@ model Membro {
 
   @@unique([salaId, anon])
   @@index([salaId, entrouEm])
+}
+
+/// "Hoje não vou poder": a pessoa passa a vez e a rotação segue para o
+/// próximo. Sem isso a vez de quem faltou trava a reza do dia.
+model Pulo {
+  id       String   @id @default(cuid())
+  salaId   String
+  sala     Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon     String
+  dia      String   // YYYY-MM-DD na data local do grupo
+  criadoEm DateTime @default(now())
+
+  @@unique([salaId, anon, dia])
+  @@index([salaId, dia])
+  @@index([criadoEm])
 }
 
 /// Relógio das rotinas que o cron externo dispara. Serve ao catch-up: quando o

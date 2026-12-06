@@ -265,7 +265,7 @@ export type Circulo = {
   horario: string | null; dias: string; tzOffset: number;
   hoje: string; rezaHoje: boolean; sequencia: number; rezaramHoje: number;
   membros: MembroPublico[]; puxador: string | null;
-  sou: { membro: boolean; nome: string | null; aviso: boolean };
+  sou: { membro: boolean; nome: string | null; aviso: boolean; pulouHoje: boolean };
   pedidos: PedidoPublico[];
   mes: MesDoGrupo;
   conducoes: ConducaoPublica[];
@@ -503,4 +503,36 @@ export async function desmarcarPuxada(codigo: string, id: string): Promise<boole
     });
     return r.ok;
   } catch { return false; }
+}
+
+
+/** "Hoje não vou poder": passa a vez para o próximo da rotação. */
+export async function pularAVez(codigo: string, pular = true): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/pular`, {
+      method: pular ? "POST" : "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+/**
+ * Convite da condução para mandar no WhatsApp. É o caminho de quem não tem
+ * push ligado — e, num grupo novo, isso é quase todo mundo.
+ */
+export async function convidarParaSeguir(codigo: string, nomeSala?: string | null):
+  Promise<"compartilhado" | "copiado" | "erro"> {
+  const url = `${location.origin}/rezar/terco?sala=${codigo.toUpperCase()}&seguir=1`;
+  const texto = nomeSala
+    ? `Estou puxando o terço do ${nomeSala} agora. Entra que a sua tela acompanha a minha: ${url}`
+    : `Estou puxando o terço agora. Entra que a sua tela acompanha a minha: ${url}`;
+  const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+  if (nav.share) {
+    try { await nav.share({ title: "Terço em grupo", text: texto }); return "compartilhado"; }
+    catch { /* cancelou: cai para a cópia */ }
+  }
+  try { await navigator.clipboard.writeText(texto); return "copiado"; }
+  catch { return "erro"; }
 }
