@@ -50,6 +50,11 @@ model Sala {
   chamadoEm DateTime?
   /// último mural de fim de mês enviado ao grupo
   muralEm   DateTime?
+  /// terço puxado em voz: quem está conduzindo, em que passo, desde quando.
+  /// Expira pelo relógio — se o puxador fecha o app, a condução morre sozinha.
+  puxadaPor String?
+  puxadaPasso Int?
+  puxadaEm  DateTime?
   presencas Presenca[]
   membros   Membro[]
   rezas     RezaSala[]

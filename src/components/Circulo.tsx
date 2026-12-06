@@ -19,7 +19,10 @@ const NOMES_DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
  * horário combinado com aviso, e o dia conta para o grupo mesmo quando a
  * pessoa reza sozinha mais tarde.
  */
-export default function Circulo({ codigo, recarregar }: { codigo: string; recarregar: number }) {
+export default function Circulo(
+  { codigo, recarregar, puxada }:
+  { codigo: string; recarregar: number; puxada: { por: string; passo: number } | null },
+) {
   const r = useRouter();
   const qs = useSearchParams();
   const [c, setC] = useState<EstadoCirculo | null>(null);
@@ -221,8 +224,24 @@ export default function Circulo({ codigo, recarregar }: { codigo: string; recarr
         </div>
       )}
 
-      <button className="card dest" onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}`)}>
-        <div><div className="t">Rezar agora</div>
+      {puxada ? (
+        <button className="card dest"
+          onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}&seguir=1`)}>
+          <div><div className="t">{puxada.por} está puxando — entrar</div>
+            <div className="d">sua tela anda no mesmo passo que a dele</div></div>
+          <div className="seta">›</div>
+        </button>
+      ) : (
+        <button className="card dest"
+          onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}&puxar=1`)}>
+          <div><div className="t">Puxar o terço em voz</div>
+            <div className="d">o grupo é avisado e reza no seu passo</div></div>
+          <div className="seta">›</div>
+        </button>
+      )}
+
+      <button className="card" onClick={() => r.push(`/rezar/terco?sala=${codigo.toUpperCase()}`)}>
+        <div><div className="t">Rezar sozinho</div>
           <div className="d">conta para o grupo mesmo fora do horário</div></div>
         <div className="seta">›</div>
       </button>

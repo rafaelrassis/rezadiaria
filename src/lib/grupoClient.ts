@@ -57,6 +57,7 @@ export type EstadoSala = {
   rezando: number; avemarias: number; progresso: number;
   privada: boolean; horario: string | null; dias: string;
   membros: number; rezaramHoje: number; pedidos: number;
+  puxada: { por: string; passo: number } | null;
 };
 
 export async function lerSala(codigo: string): Promise<EstadoSala | null> {
@@ -408,4 +409,43 @@ export async function sortearPedidoDaSala(codigo: string): Promise<PedidoDaSala 
     if (!r.ok) return null;
     return ((await r.json()) as { pedido: PedidoDaSala | null }).pedido;
   } catch { return null; }
+}
+
+
+/* ------------------------------------------------------ terço puxado em voz */
+
+/**
+ * Manda o passo em que o puxador está. Serve de batimento: sem POST por uns
+ * minutos, a condução expira e o grupo volta a rezar no próprio ritmo.
+ */
+export async function mandarPasso(codigo: string, passo: number, avisar = false):
+  Promise<"ok" | "ocupada" | "nao_membro" | "erro"> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/puxada`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId(), passo, avisar }),
+    });
+    if (r.ok) return "ok";
+    if (r.status === 409) return "ocupada";
+    if (r.status === 403) return "nao_membro";
+    return "erro";
+  } catch { return "erro"; }
+}
+
+export async function encerrarPuxada(codigo: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/puxada`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+      keepalive: true,
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+/** Ouve só o passo da condução — é o que a tela de reza precisa da sala. */
+export function ouvirPuxada(codigo: string, aoPasso: (p: { por: string; passo: number } | null) => void): () => void {
+  return ouvirSala(codigo, (e) => aoPasso(e.puxada), () => aoPasso(null));
 }

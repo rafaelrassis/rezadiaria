@@ -2,7 +2,26 @@ import { db } from "@/lib/prisma";
 import { diaLocal } from "@/lib/circulo";
 
 /** Presente = visto nos últimos 60s. */
-export const JANELA = 60_000;
+export /**
+ * Quanto tempo uma condução sobrevive sem o puxador mandar passo. O aparelho
+ * dele avisa a cada passo, então 3 minutos cobre até uma leitura longa e ainda
+ * derruba a condução sozinha quando ele fecha o app.
+ */
+const VIDA_PUXADA = 180_000;
+
+/**
+ * Condução viva? Pura e exportada porque é só relógio: o passo do puxador
+ * vale enquanto ele seguir mandando passo.
+ */
+export function puxadaAtiva(
+  em: Date | null, por: string | null, passo: number | null, agora = Date.now(),
+): { por: string; passo: number } | null {
+  if (!em || por == null) return null;
+  if (agora - em.getTime() >= VIDA_PUXADA) return null;
+  return { por, passo: passo ?? 0 };
+}
+
+const JANELA = 60_000;
 
 export type EstadoSala = {
   codigo: string;
@@ -20,6 +39,8 @@ export type EstadoSala = {
   /// quantos membros já rezaram hoje, mesmo fora do horário combinado
   rezaramHoje: number;
   pedidos: number;
+  /// terço sendo puxado em voz agora, se houver
+  puxada: { por: string; passo: number } | null;
 };
 
 /**
@@ -59,6 +80,7 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
     rezando: p.length,
     avemarias,
     progresso: Math.round(progresso * 100),
+    puxada: puxadaAtiva(sala.puxadaEm, sala.puxadaPor, sala.puxadaPasso),
     privada: sala.privada,
     horario: sala.horario,
     dias: sala.dias,
@@ -71,4 +93,5 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
 /** Só muda a tela quando algo de fato mudou — o SSE usa isso para não repetir. */
 export const assinatura = (e: EstadoSala) =>
   `${e.rezando}|${e.progresso}|${e.avemarias}|${e.intencao ?? ""}|${e.nome ?? ""}` +
-  `|${e.horario ?? ""}|${e.dias}|${e.membros}|${e.rezaramHoje}|${e.pedidos}`;
+  `|${e.horario ?? ""}|${e.dias}|${e.membros}|${e.rezaramHoje}|${e.pedidos}` +
+  `|${e.puxada ? `${e.puxada.por}:${e.puxada.passo}` : ""}`;

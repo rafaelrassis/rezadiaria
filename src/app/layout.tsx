@@ -2,7 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegistrarSW from "@/components/RegistrarSW";
 
+/**
+ * Base das URLs absolutas das prévias (Open Graph). O WhatsApp só mostra a
+ * imagem do convite com URL absoluta, e na Vercel o host vem do ambiente.
+ */
+const base = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null)
+  ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(base),
   title: "Reza Diária",
   description: "Terço, Misericórdia, Ladainha, Angelus e novenas — com contador, meditações e áudio guiado.",
   manifest: "/manifest.webmanifest",

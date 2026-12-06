@@ -64,6 +64,7 @@ export function vapidPronto(): boolean {
  */
 export async function chamarGrupo(
   salaId: string, codigo: string, nomeSala: string | null, quem: string, anon: string,
+  tipo: "entrando" | "puxando" = "entrando",
 ): Promise<{ ok: boolean; motivo?: "cedo" | "ninguem"; enviados?: number }> {
   const sala = await db().sala.findUnique({ where: { id: salaId }, select: { chamadoEm: true } });
   // uma chamada a cada 10 minutos por sala: o toque não pode virar spam
@@ -73,11 +74,17 @@ export async function chamarGrupo(
   const inscricoes = await inscricoesDaSala(salaId, anon);
   if (!inscricoes.length) return { ok: false, motivo: "ninguem" };
 
-  const { enviados } = await mandar(inscricoes, {
-    title: `${quem} está entrando`,
-    body: nomeSala ? `Vem rezar com o ${nomeSala} agora.` : "Vem rezar agora.",
-    url: `/grupo/${codigo}`,
-  });
+  const { enviados } = await mandar(inscricoes, tipo === "puxando"
+    ? {
+        title: `${quem} está puxando o terço`,
+        body: "Entre agora e reze no mesmo passo que o grupo.",
+        url: `/rezar/terco?sala=${codigo}&seguir=1`,
+      }
+    : {
+        title: `${quem} está entrando`,
+        body: nomeSala ? `Vem rezar com o ${nomeSala} agora.` : "Vem rezar agora.",
+        url: `/grupo/${codigo}`,
+      });
   await db().sala.update({ where: { id: salaId }, data: { chamadoEm: new Date() } }).catch(() => {});
   return { ok: true, enviados };
 }
@@ -139,6 +146,12 @@ export function mesAnterior(dia: string): string {
 
 /** Hora local em que o mural do mês sai. Cedo demais ninguém vê; tarde, esquece. */
 const HORA_MURAL = 10;
+/**
+ * Até que dia do mês o mural ainda pode sair. Era só o dia 1º, e uma falha do
+ * cron naquela hora custava o mural do mês inteiro — a trava `muralEm` já
+ * garante um só envio, então esperar três dias não duplica nada.
+ */
+const ULTIMO_DIA_MURAL = 3;
 
 /**
  * No primeiro dia do mês, o grupo recebe o mural do mês que fechou — com o
@@ -154,7 +167,7 @@ export async function avisarMurais(agora = new Date()) {
   let enviados = 0, salasAvisadas = 0, removidos = 0;
   for (const sala of salas) {
     const local = new Date(agora.getTime() - sala.tzOffset * 60000);
-    if (local.getUTCDate() !== 1 || local.getUTCHours() !== HORA_MURAL) continue;
+    if (local.getUTCDate() > ULTIMO_DIA_MURAL || local.getUTCHours() !== HORA_MURAL) continue;
 
     const dia = local.toISOString().slice(0, 10);
     const ref = mesAnterior(dia);

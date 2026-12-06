@@ -56,6 +56,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Sala do grupo** (família, círculo) — convite por link, membros com nome, horário combinado com aviso, sequência do grupo, pedidos internos e puxador da vez | sim |
 | **Mural do mês do grupo** — imagem com a sequência, o placar do mês e o código do convite, e push no dia 1º com ela pronta | sim |
 | **"Estou entrando"** — toca o celular do grupo para rezarem juntos agora | sim |
+| **Terço puxado em voz** — um conduz e a tela de todos anda no mesmo passo | sim |
+| **Prévia do convite** — o link da sala no WhatsApp mostra nome, sequência e código | sim |
 | **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
 Sem `DATABASE_URL` o app roda inteiro; só grupo e lembrete respondem `503`.
@@ -165,8 +167,33 @@ Três coisas fecham o ciclo do grupo:
   membro, com nome; a corrente de estranhos continua na 3ª. São dois pedidos por terço,
   cada um no seu lugar. O sorteio devolve o pedido **menos rezado**, para a atenção se
   espalhar em vez de ficar toda no mais recente.
-- **Mural automático no dia 1º** — o push de fim de mês abre a sala em `?mural=1` e a
-  imagem sai sem mais nenhum toque. Mês sem reza nenhuma não gera mural.
+- **Mural automático no começo do mês** — o push abre a sala em `?mural=1` e a imagem
+  sai sem mais nenhum toque. Vale do dia 1º ao 3º: a trava `muralEm` já garante um
+  envio só, então aceitar três dias faz uma falha do cron não custar o mês. Mês sem
+  reza nenhuma não gera mural.
+
+### Terço puxado em voz
+
+O grupo rezava em paralelo: cada um no seu ritmo, na mesma meia hora. Agora um **puxa**
+e os outros **seguem** — a tela de todo mundo anda no mesmo passo.
+
+- O aparelho do puxador manda o passo a cada mudança (`POST .../puxada`). O mesmo POST
+  é o batimento: sem ele por 3 minutos a condução expira e cada um volta ao seu ritmo.
+  Nada de sala travada porque alguém fechou o app no meio.
+- Quem segue recebe o passo pelo **SSE que a sala já tinha** (LISTEN/NOTIFY, ~1,5s de
+  atraso) e tem o avanço automático desligado: o reprodutor lê o passo atual e espera.
+  O toque na tela também não avança — avançaria à frente do grupo.
+- Dois puxadores ao mesmo tempo seriam um empurra-empurra de passo, então o segundo
+  recebe 409 e reza no próprio ritmo, com aviso na tela.
+- O primeiro passo dispara o push que chama o grupo, reaproveitando a trava de 10
+  minutos do "estou entrando".
+
+### A prévia do convite
+
+O link da sala no WhatsApp aparecia sem nada. Agora `generateMetadata` (em
+`grupo/[codigo]/layout.tsx`, porque a página é client) e `opengraph-image.tsx` montam
+a prévia com o nome do grupo, a sequência, o horário e o código em destaque — a imagem
+*é* o convite. `metadataBase` sai do host da Vercel.
 
 A permissão de notificação é pedida **na própria tela do convite**, antes de entrar,
 porque é ali que o aviso do horário faz sentido — quem entra sem ela não receberia

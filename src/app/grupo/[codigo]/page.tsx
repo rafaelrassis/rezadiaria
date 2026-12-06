@@ -72,7 +72,7 @@ export default function Sala({ params }: { params: Promise<{ codigo: string }> }
         <div className="lit"><h4>Intenção da sala</h4><p>{s.intencao}</p></div>
       )}
 
-      {s?.privada && <Circulo codigo={codigo} recarregar={versao} />}
+      {s?.privada && <Circulo codigo={codigo} recarregar={versao} puxada={s.puxada} />}
 
       {s?.fixa && !editando && (
         <button className="card" onClick={() => { setRascunho(s.intencao ?? ""); setEditando(true); }}>

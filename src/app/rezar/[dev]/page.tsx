@@ -16,7 +16,10 @@ import Tema from "@/components/Tema";
 import Tour, { PassoTour, jaViu } from "@/components/Tour";
 import { LEGENDA_CLIQUE, LEGENDA_TATO, destravarSom, marcaDoPasso, sinalizar, temVibracao } from "@/lib/tato";
 import Switch from "@/components/Switch";
-import { pingGrupo, sairDaSala, registrarReza, sortearPedidoDaSala, PedidoDaSala } from "@/lib/grupoClient";
+import {
+  pingGrupo, sairDaSala, registrarReza, sortearPedidoDaSala, PedidoDaSala,
+  mandarPasso, encerrarPuxada, ouvirPuxada,
+} from "@/lib/grupoClient";
 
 const DEVS: Devocao[] = [
   "terco", "misericordia", "ladainha", "angelus", "novena",
@@ -44,6 +47,9 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const novenaSlug = qs.get("n") ?? NOVENAS[0].slug;
   const sala = qs.get("sala");
   const retomar = qs.get("retomar") === "1";
+  /** terço puxado em voz: um conduz, os outros seguem o passo dele */
+  const puxando = !!sala && qs.get("puxar") === "1";
+  const seguindo = !!sala && qs.get("seguir") === "1";
 
   const [pronto, setPronto] = useState(false);
   const [conj, setConj] = useState<Conjunto>("gloriosos");
@@ -64,6 +70,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const [compart, setCompart] = useState("");
   const [denunciada, setDenunciada] = useState(false);
   const buscouCorrente = useRef(false);
+  const [puxador, setPuxador] = useState<string | null>(null);
+  const [perdeuPuxada, setPerdeuPuxada] = useState(false);
 
   useEffect(() => {
     const p = getPos();
@@ -98,8 +106,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   useEffect(() => {
     if (!pronto || !passos.length) return;
     const p = getPos();
-    if (retomar && p && p.dev === dev) setI(Math.min(p.i, passos.length - 1));
-  }, [pronto, passos.length, retomar, dev]);
+    if (retomar && !seguindo && p && p.dev === dev) setI(Math.min(p.i, passos.length - 1));
+  }, [pronto, passos.length, retomar, dev, seguindo]);
 
   const iRef = useRef(0); iRef.current = i;
   const passosRef = useRef<Passo[]>([]); passosRef.current = passos;
@@ -108,11 +116,41 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     partesDoPasso: () => partes(passosRef.current[iRef.current]),
     chaveDoPasso: () => passosRef.current[iRef.current]?.x ?? "",
     fim: () => iRef.current >= passosRef.current.length - 1,
-    avancar: () => setI((v) => Math.min(v + 1, passosRef.current.length - 1)),
+    // quem segue não avança sozinho: espera o passo do puxador
+    avancar: () => { if (!seguindo) setI((v) => Math.min(v + 1, passosRef.current.length - 1)); },
     dueto: cfg.dueto,
     vel: cfg.vel,
     voz: cfg.voz,
   });
+
+  // o puxador publica o passo em que está; o primeiro envio chama o grupo
+  const primeiroPasso = useRef(true);
+  useEffect(() => {
+    if (!puxando || !sala || !pronto) return;
+    const avisar = primeiroPasso.current;
+    primeiroPasso.current = false;
+    mandarPasso(sala, i, avisar).then((res) => {
+      if (res === "ocupada") setPerdeuPuxada(true);
+    });
+  }, [puxando, sala, pronto, i]);
+
+  // ao sair da tela, a condução termina em vez de esperar o relógio
+  useEffect(() => {
+    if (!puxando || !sala) return;
+    const fechar = () => { void encerrarPuxada(sala); };
+    window.addEventListener("pagehide", fechar);
+    return () => { window.removeEventListener("pagehide", fechar); fechar(); };
+  }, [puxando, sala]);
+
+  // quem segue pega o passo do puxador pelo mesmo SSE da sala
+  useEffect(() => {
+    if (!seguindo || !sala) return;
+    return ouvirPuxada(sala, (p) => {
+      setPuxador(p?.por ?? null);
+      if (!p) return;
+      setI(Math.min(p.passo, Math.max(0, passosRef.current.length - 1)));
+    });
+  }, [seguindo, sala]);
 
   useWakeLock(pronto);
 
@@ -207,6 +245,8 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const clique = () => {
     destravarSom();
     if (cfg.audio) { setPausado((v) => !v); return; }
+    // quem segue não controla o passo — o toque avançaria à frente do grupo
+    if (seguindo) return;
     avancar();
   };
   const salvar = (x: Partial<Cfg>) => { const n = { ...cfg, ...x }; setC(n); setCfg(n); };
@@ -256,6 +296,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
               ? `Dia ${diaNov.current} de 9`
               : ""}
             {sala ? ` · sala ${sala}` : ""}
+            {puxando ? " · você puxa" : seguindo ? (puxador ? ` · segue ${puxador}` : " · esperando") : ""}
           </div>
         </div>
         <button className="ico" data-tour="cfg-rezo" onClick={() => setShCfg(true)} aria-label="ajustes">⚙</button>
@@ -274,6 +315,16 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div className="puxa">puxa <b>{quemPuxa(familia, p.dez)}</b></div>
         )}
         {intencao && <div className="intencao">por {intencao}</div>}
+        {perdeuPuxada && (
+          <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
+            Alguém do grupo já estava puxando. Você está rezando no seu próprio passo.
+          </div>
+        )}
+        {seguindo && !puxador && (
+          <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
+            Esperando o puxador começar. A tela anda junto com ele.
+          </div>
+        )}
         {pedidoSala && p.dez === 2 && (
           <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
             {pedidoSala.nome} pediu: {pedidoSala.texto}
