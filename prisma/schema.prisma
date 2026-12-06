@@ -50,6 +50,8 @@ model Sala {
   chamadoEm DateTime?
   /// último mural de fim de mês enviado ao grupo
   muralEm   DateTime?
+  /// último resumo semanal enviado ao grupo
+  semanaEm  DateTime?
   /// terço puxado em voz: quem está conduzindo, em que passo, desde quando.
   /// Expira pelo relógio — se o puxador fecha o app, a condução morre sozinha.
   /// A chave é o `anon`, não o nome: dois membros podem se chamar igual.
@@ -61,6 +63,7 @@ model Sala {
   puxadaMudo Boolean  @default(false)
   presencas Presenca[]
   puxadas   Puxada[]
+  agendas   Agenda[]
   membros   Membro[]
   rezas     RezaSala[]
   pedidos   PedidoSala[]
@@ -81,6 +84,25 @@ model Membro {
 
   @@unique([salaId, anon])
   @@index([salaId, entrouEm])
+}
+
+/// "Vou puxar o terço às 20h": o compromisso de uma pessoa com o grupo, com
+/// aviso pouco antes da hora. Diferente do `horario` da sala, que é todo dia.
+model Agenda {
+  id        String   @id @default(cuid())
+  salaId    String
+  sala      Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon      String
+  nome      String
+  /// instante combinado, em UTC
+  quando    DateTime
+  /// horário como o grupo leu na tela, para o texto do aviso
+  horaLocal String
+  avisadoEm DateTime?
+  criadaEm  DateTime @default(now())
+
+  @@index([salaId, quando])
+  @@index([quando, avisadoEm])
 }
 
 /// Uma condução de terço puxado em voz, do começo ao fim. É o registro que

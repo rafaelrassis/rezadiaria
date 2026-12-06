@@ -74,14 +74,23 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = { title: "Hora do terço", body: "Dez minutos com Nossa Senhora.", url: "/rezar/terco" };
   try { d = { ...d, ...e.data.json() }; } catch {}
+  // a tag vem do servidor: com uma tag fixa, o aviso da sala substituía o
+  // lembrete diário na bandeja, e um sobre o outro saía calado
+  const tag = d.tag || "terco-diario";
+  // urgente = convite para rezar agora: fica na tela até a pessoa tocar e
+  // vibra mais, porque visto meia hora depois ele não serve para nada
+  const urgente = d.urgente === true;
   e.waitUntil(
     self.registration.showNotification(d.title, {
       body: d.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       data: { url: d.url },
-      vibrate: [60, 40, 60],
-      tag: "terco-diario",
+      vibrate: urgente ? [120, 60, 120, 60, 240] : [60, 40, 60],
+      tag,
+      renotify: true,
+      requireInteraction: urgente,
+      actions: urgente ? [{ action: "entrar", title: "Entrar" }] : undefined,
     })
   );
 });

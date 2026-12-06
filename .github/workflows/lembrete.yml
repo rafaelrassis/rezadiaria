@@ -1,11 +1,16 @@
-# Dispara o lembrete diário de hora em hora, de graça.
+# Dispara o lembrete diário de 15 em 15 minutos, de graça.
 # O plano Hobby da Vercel só permite cron 1x/dia; o Actions cobre o resto,
 # e a rota decide quem recebe conforme a hora escolhida e o fuso do aparelho.
+#
+# Era de hora em hora. Passou a 15 min por causa da condução agendada ("vou
+# puxar às 20h"), que precisa de um aviso pouco antes da hora. Rodar 4x mais
+# não duplica nada: cada aviso tem sua própria trava por dia, por semana ou
+# por mês (`enviadaEm`, `avisadaEm`, `semanaEm`, `muralEm`, `avisadoEm`).
 name: lembrete
 
 on:
   schedule:
-    - cron: "5 * * * *"
+    - cron: "5,20,35,50 * * * *"
   workflow_dispatch:
 
 jobs:

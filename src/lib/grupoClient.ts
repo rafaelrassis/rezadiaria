@@ -248,6 +248,10 @@ export type MesDoGrupo = {
   placar: { nome: string; dias: number }[];
 };
 
+export type AgendaPublica = {
+  id: string; nome: string; quando: string; horaLocal: string; meu: boolean;
+};
+
 export type ConducaoPublica = {
   nome: string; quando: string; minutos: number; passos: number; seguidores: number;
 };
@@ -261,6 +265,7 @@ export type Circulo = {
   pedidos: PedidoPublico[];
   mes: MesDoGrupo;
   conducoes: ConducaoPublica[];
+  agenda: AgendaPublica[];
 };
 
 /** Liga o aviso do horário: inscreve o push e amarra o endpoint ao membro. */
@@ -457,4 +462,40 @@ export function ouvirPuxada(
   aoPasso: (p: { por: string; anon: string; passo: number; mudo: boolean } | null) => void,
 ): () => void {
   return ouvirSala(codigo, (e) => aoPasso(e.puxada), () => aoPasso(null));
+}
+
+
+export type ErroAgenda = "quando" | "passado" | "longe" | "ocupado" | "limite" | "nao_membro" | "erro";
+
+/**
+ * Marca uma condução. A hora vem da tela (HH:MM) e o dia é hoje, ou amanhã
+ * quando a hora já passou — é como as pessoas combinam de fato ("às 20h").
+ */
+export async function agendarPuxada(codigo: string, hora: string):
+  Promise<{ ok: true } | { ok: false; erro: ErroAgenda; por?: string }> {
+  const [h, m] = hora.split(":").map(Number);
+  const quando = new Date();
+  quando.setHours(h, m, 0, 0);
+  if (quando.getTime() < Date.now()) quando.setDate(quando.getDate() + 1);
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/agenda`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId(), quando: quando.toISOString(), horaLocal: hora }),
+    });
+    if (r.ok) return { ok: true };
+    const j = (await r.json().catch(() => ({}))) as { erro?: ErroAgenda; por?: string };
+    return { ok: false, erro: j.erro ?? "erro", por: j.por };
+  } catch { return { ok: false, erro: "erro" }; }
+}
+
+export async function desmarcarPuxada(codigo: string, id: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/agenda/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ anon: anonId() }),
+    });
+    return r.ok;
+  } catch { return false; }
 }

@@ -58,6 +58,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **"Estou entrando"** — toca o celular do grupo para rezarem juntos agora | sim |
 | **Terço puxado em voz** — um conduz e a tela de todos anda no mesmo passo, com silêncio opcional nos outros aparelhos | sim |
 | **Histórico de conduções** — quem puxou, por quantos minutos, quantos seguiram | sim |
+| **Condução agendada** — "vou puxar às 20h", com aviso ao grupo pouco antes | sim |
+| **Resumo semanal da sala** — domingo à noite, o que o grupo rezou na semana | sim |
 | **Prévia do convite** — o link da sala no WhatsApp mostra nome, sequência e código | sim |
 | **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
@@ -197,6 +199,32 @@ e os outros **seguem** — a tela de todo mundo anda no mesmo passo.
   receberam — o estado da sala já expira em 3 min, isto é só o registro.
 - O primeiro passo dispara o push que chama o grupo, reaproveitando a trava de 10
   minutos do "estou entrando".
+
+### O aviso tem de chegar na hora
+
+Um convite para rezar agora que é visto meia hora depois não serve para nada.
+Então os avisos de sala (`urgente`) ficam na tela até a pessoa tocar
+(`requireInteraction`), vibram num padrão mais longo e trazem um botão **Entrar**.
+Cada tipo de aviso tem a **sua** tag (`puxada-<codigo>`, `horario-<codigo>`,
+`agenda-<codigo>`…): o service worker usava uma tag fixa, então o aviso da sala
+substituía o lembrete diário na bandeja e um sobre o outro saía calado. Som próprio
+o web push não permite — vibração e permanência na tela é o que há.
+
+**Condução agendada.** "Vou puxar às 20h" cria uma marcação da pessoa (`Agenda`),
+e o grupo recebe o aviso pouco antes. O cliente manda o instante em UTC, porque é ele
+que sabe o fuso. Duas conduções a menos de 30 min uma da outra na mesma sala são
+recusadas, e cada um marca no máximo três.
+
+Por causa disso o cron passou de **1x por hora para 4x** (`5,20,35,50 * * * *`): com
+uma hora de passo não existe "aviso pouco antes". Rodar 4x mais não duplica nada —
+cada aviso já tinha a sua trava (`enviadaEm` por dia, `avisadaEm` por dia, `semanaEm`
+por semana, `muralEm` por mês, `avisadoEm` por marcação). A janela é larga de um lado
+e tolerante do outro (20 min antes, 5 min depois) porque o GitHub Actions atrasa; o
+texto do aviso se ajusta (`textoDaAgenda`) em vez de prometer um futuro que já passou.
+
+**Resumo semanal.** Domingo às 19h locais, o grupo recebe quantos dias rezou, quanta
+gente e quem puxou. Mesma máquina do mural, recorte menor — semana sem reza não
+gera aviso.
 
 ### A prévia do convite
 

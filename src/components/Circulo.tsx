@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Circulo as EstadoCirculo, lerCirculo, entrarNoCirculo, sairDoCirculo, lerNome,
   pedirNaSala, rezeiPorPedido, encerrarPedido, definirHorario, lerChave, guardarChave,
-  ativarAvisoDaSala, chamarGrupo,
+  ativarAvisoDaSala, chamarGrupo, agendarPuxada, desmarcarPuxada,
 } from "@/lib/grupoClient";
 import { ativarPush, mensagemPush, pushSuportado } from "@/lib/push";
 import { compartilharMural } from "@/lib/card";
@@ -41,6 +41,8 @@ export default function Circulo(
   const [ligandoAviso, setLigandoAviso] = useState(false);
   const [compart, setCompart] = useState("");
   const [chamando, setChamando] = useState(false);
+  const [horaAgenda, setHoraAgenda] = useState("20:00");
+  const [marcando, setMarcando] = useState(false);
   const muralAberto = useRef(false);
 
   const [editHora, setEditHora] = useState(false);
@@ -127,6 +129,21 @@ export default function Circulo(
       : res === "ninguem" ? "Ninguém do grupo tem o aviso ligado ainda."
       : res === "sem_vapid" ? "O servidor está sem as chaves de notificação."
       : "Não deu para avisar agora.",
+    );
+    setTimeout(() => setAviso(""), 3500);
+  };
+
+  const marcar = async () => {
+    setMarcando(true); setAviso("");
+    const res = await agendarPuxada(codigo, horaAgenda);
+    setMarcando(false);
+    if (res.ok) { puxar(); return; }
+    setAviso(
+      res.erro === "ocupado" ? `${res.por} já vai puxar perto dessa hora.`
+      : res.erro === "limite" ? "Três conduções marcadas por pessoa é o teto."
+      : res.erro === "longe" ? "Dá para marcar até uma semana à frente."
+      : res.erro === "passado" ? "Essa hora já passou."
+      : "Não deu para marcar agora.",
     );
     setTimeout(() => setAviso(""), 3500);
   };
@@ -292,6 +309,36 @@ export default function Circulo(
       <button className="card" onClick={enviarPedido} disabled={enviando || pedido.trim().length < 5}>
         <div><div className="t">{enviando ? "Enviando..." : "Pedir oração ao grupo"}</div>
           <div className="d">aparece com seu nome, só para os {c.membros.length} daqui</div></div>
+        <div className="seta">+</div>
+      </button>
+
+      <div className="sect">Quem vai puxar</div>
+      {!c.agenda.length && (
+        <div className="nota">Ninguém marcou ainda. Marcar avisa o grupo pouco antes da hora.</div>
+      )}
+      {c.agenda.map((a) => (
+        <div className="row" key={a.id}>
+          <span>
+            {a.nome}{a.meu ? " · você" : ""}
+            <small>
+              {new Date(a.quando).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}
+              {` às ${a.horaLocal}`}
+            </small>
+          </span>
+          {a.meu && (
+            <button className="bt" onClick={async () => { await desmarcarPuxada(codigo, a.id); puxar(); }}>
+              Desmarcar
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="row">
+        <div>Vou puxar às<small>o grupo recebe o aviso pouco antes</small></div>
+        <input type="time" value={horaAgenda} onChange={(e) => setHoraAgenda(e.target.value)} />
+      </div>
+      <button className="card" onClick={marcar} disabled={marcando}>
+        <div><div className="t">{marcando ? "Marcando..." : "Marcar minha condução"}</div>
+          <div className="d">hoje, ou amanhã se a hora já passou</div></div>
         <div className="seta">+</div>
       </button>
 

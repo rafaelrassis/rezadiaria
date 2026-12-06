@@ -6,7 +6,7 @@ import { diaDoAdvento, diaNovenaNatal, semanaDoAdvento } from "@/lib/tempos";
 import { VELAS, diaAdventoDe } from "@/lib/advento";
 import { NOVENA_NATAL } from "@/lib/sazonais";
 import { limpar } from "@/lib/limpeza";
-import { avisarHorarios, avisarMurais } from "@/lib/avisoSala";
+import { avisarAgendas, avisarHorarios, avisarMurais, avisarSemanas } from "@/lib/avisoSala";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +45,12 @@ export async function GET(req: Request) {
   const salas = umaVezAoDia ? vazio : await avisarHorarios(agora).catch(() => vazio);
   // mural do mês que fechou, no primeiro dia do mês
   const murais = umaVezAoDia ? vazio : await avisarMurais(agora).catch(() => vazio);
+  // resumo da semana, domingo à noite na hora local do grupo
+  const semanas = umaVezAoDia ? vazio : await avisarSemanas(agora).catch(() => vazio);
+  // conduções agendadas que estão para começar
+  const agendas = umaVezAoDia
+    ? { enviados: 0, agendas: 0, removidos: 0 }
+    : await avisarAgendas(agora).catch(() => ({ enviados: 0, agendas: 0, removidos: 0 }));
 
   // ?todos=1 ignora o horário escolhido e envia para todo mundo.
   // Serve ao cron 1x/dia do plano Hobby da Vercel; de hora em hora, use o GitHub Actions.
@@ -124,5 +130,5 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas, murais });
+  return NextResponse.json({ ok: true, enviadas, angelus, removidas, total: inscricoes.length, limpeza, salas, murais, semanas, agendas });
 }

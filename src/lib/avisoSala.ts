@@ -18,8 +18,20 @@ type Insc = { id: string; endpoint: string; p256dh: string; auth: string };
  * Vive aqui porque três coisas mandam push de sala: o horário combinado, o
  * "estou entrando" e o mural de fim de mês.
  */
+export type Aviso = {
+  title: string;
+  body: string;
+  url: string;
+  /// agrupa a notificação: sem tag própria, o aviso da sala substituiria o
+  /// lembrete diário (e vice-versa), porque o sw usava uma tag fixa
+  tag?: string;
+  /// fica na tela até a pessoa tocar, e vibra mais forte: o convite para rezar
+  /// junto perde o sentido se for visto meia hora depois
+  urgente?: boolean;
+};
+
 async function mandar(
-  inscricoes: Insc[], corpo: { title: string; body: string; url: string },
+  inscricoes: Insc[], corpo: Aviso,
 ): Promise<{ enviados: number; removidos: number }> {
   let enviados = 0, removidos = 0;
   for (const ins of inscricoes) {
@@ -79,11 +91,15 @@ export async function chamarGrupo(
         title: `${quem} está puxando o terço`,
         body: "Entre agora e reze no mesmo passo que o grupo.",
         url: `/rezar/terco?sala=${codigo}&seguir=1`,
+        tag: `puxada-${codigo}`,
+        urgente: true,
       }
     : {
         title: `${quem} está entrando`,
         body: nomeSala ? `Vem rezar com o ${nomeSala} agora.` : "Vem rezar agora.",
         url: `/grupo/${codigo}`,
+        tag: `chamada-${codigo}`,
+        urgente: true,
       });
   await db().sala.update({ where: { id: salaId }, data: { chamadoEm: new Date() } }).catch(() => {});
   return { ok: true, enviados };
@@ -126,6 +142,7 @@ export async function avisarHorarios(agora = new Date()) {
 
     const r = await mandar(inscricoes, {
       title: `${nome} reza agora`, body: corpo, url: `/grupo/${sala.codigo}`,
+      tag: `horario-${sala.codigo}`, urgente: true,
     });
     enviados += r.enviados; removidos += r.removidos;
 
@@ -184,10 +201,135 @@ export async function avisarMurais(agora = new Date()) {
       title: `O mural do ${sala.nome || "grupo"} está pronto`,
       body: `${rezas} ${rezas === 1 ? "reza" : "rezas"} no mês que passou. Toque para ver e compartilhar.`,
       url: `/grupo/${sala.codigo}?mural=1`,
+      tag: `mural-${sala.codigo}`,
     });
     enviados += r.enviados; removidos += r.removidos;
     if (r.enviados) {
       await db().sala.update({ where: { id: sala.id }, data: { muralEm: agora } }).catch(() => {});
+      salasAvisadas++;
+    }
+  }
+  return { enviados, salas: salasAvisadas, removidos };
+}
+
+/* -------------------------------------------------- conduções agendadas */
+
+/**
+ * Quanto antes da hora o aviso sai, e quanto depois ele ainda vale.
+ *
+ * O cron roda de 15 em 15 minutos e os disparos do GitHub Actions atrasam —
+ * por isso a janela é larga de um lado e tolerante do outro: melhor um aviso
+ * cinco minutos atrasado do que nenhum.
+ */
+const ANTES_MIN = 20;
+const DEPOIS_MIN = 5;
+
+/**
+ * Texto do aviso de uma condução marcada. Pura porque o cron atrasa: o mesmo
+ * aviso pode sair antes ou depois da hora, e a frase tem de continuar certa.
+ */
+export function textoDaAgenda(quando: Date, agora: Date, horaLocal: string): string {
+  const faltam = Math.round((quando.getTime() - agora.getTime()) / 60000);
+  if (faltam > 1) return `Começa em ${faltam} min, às ${horaLocal}.`;
+  if (faltam >= 0) return "Começa agora.";
+  return `Começou às ${horaLocal}.`;
+}
+
+/** Avisa o grupo das conduções que estão para começar. */
+export async function avisarAgendas(agora = new Date()) {
+  type Row = {
+    id: string; anon: string; nome: string; quando: Date; horaLocal: string;
+    sala: { id: string; codigo: string; nome: string | null };
+  };
+  const agendas: Row[] = await db().agenda.findMany({
+    where: {
+      avisadoEm: null,
+      quando: {
+        gte: new Date(agora.getTime() - DEPOIS_MIN * 60000),
+        lte: new Date(agora.getTime() + ANTES_MIN * 60000),
+      },
+    },
+    include: { sala: { select: { id: true, codigo: true, nome: true } } },
+    take: 50,
+  });
+
+  let enviados = 0, avisadas = 0, removidos = 0;
+  for (const a of agendas) {
+    const inscricoes = await inscricoesDaSala(a.sala.id);
+    // marca antes de desistir: sem inscrição, o aviso não vai sair nunca
+    await db().agenda.update({ where: { id: a.id }, data: { avisadoEm: agora } }).catch(() => {});
+    avisadas++;
+    if (!inscricoes.length) continue;
+
+    const r = await mandar(inscricoes, {
+      title: `${a.nome} vai puxar o terço`,
+      body: textoDaAgenda(a.quando, agora, a.horaLocal),
+      url: `/grupo/${a.sala.codigo}`,
+      tag: `agenda-${a.sala.codigo}`,
+      urgente: true,
+    });
+    enviados += r.enviados; removidos += r.removidos;
+  }
+  return { enviados, agendas: avisadas, removidos };
+}
+
+/* ------------------------------------------------------ resumo semanal */
+
+/** Domingo à noite, na hora local do grupo: a semana fechou. */
+const DIA_SEMANA = 0;
+const HORA_SEMANA = 19;
+
+/**
+ * Resumo da semana da sala. Mesma máquina do mural, recorte menor: é o que
+ * mantém o grupo olhando para o que ele fez sem esperar o fim do mês.
+ */
+export async function avisarSemanas(agora = new Date()) {
+  const salas = await db().sala.findMany({
+    where: { privada: true },
+    include: { membros: { where: { endpoint: { not: null } } } },
+  });
+
+  let enviados = 0, salasAvisadas = 0, removidos = 0;
+  for (const sala of salas) {
+    const local = new Date(agora.getTime() - sala.tzOffset * 60000);
+    if (local.getUTCDay() !== DIA_SEMANA || local.getUTCHours() !== HORA_SEMANA) continue;
+    // um resumo por semana, com folga para o atraso do cron
+    if (sala.semanaEm && agora.getTime() - sala.semanaEm.getTime() < 6 * 86400000) continue;
+
+    const desde = new Date(local.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+    const rezas: { dia: string; anon: string }[] = await db().rezaSala.findMany({
+      where: { salaId: sala.id, dia: { gte: desde } },
+      select: { dia: true, anon: true },
+    });
+    if (!rezas.length) continue;
+
+    const puxadas: { nome: string }[] = await db().puxada.findMany({
+      where: { salaId: sala.id, inicioEm: { gte: new Date(agora.getTime() - 7 * 86400000) } },
+      select: { nome: true },
+    });
+
+    const dias = new Set(rezas.map((r) => r.dia)).size;
+    const gente = new Set(rezas.map((r) => r.anon)).size;
+    const quemPuxou = [...new Set(puxadas.map((p) => p.nome))];
+
+    const partes = [
+      `${dias} ${dias === 1 ? "dia" : "dias"} de reza`,
+      `${gente} ${gente === 1 ? "pessoa" : "pessoas"}`,
+      quemPuxou.length ? `puxaram: ${quemPuxou.slice(0, 3).join(", ")}` : null,
+    ].filter(Boolean);
+
+    const inscricoes = await inscricoesDaSala(sala.id);
+    if (!inscricoes.length) continue;
+
+    const r = await mandar(inscricoes, {
+      title: `A semana do ${sala.nome || "grupo"}`,
+      body: partes.join(" · "),
+      url: `/grupo/${sala.codigo}`,
+      tag: `semana-${sala.codigo}`,
+    });
+    enviados += r.enviados; removidos += r.removidos;
+    if (r.enviados) {
+      await db().sala.update({ where: { id: sala.id }, data: { semanaEm: agora } }).catch(() => {});
       salasAvisadas++;
     }
   }

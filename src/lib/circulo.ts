@@ -94,6 +94,15 @@ export function duracaoEmMinutos(inicio: Date, fim: Date | null): number {
   return Math.max(1, Math.round((fim.getTime() - inicio.getTime()) / 60000));
 }
 
+/** Uma condução marcada que ainda vai acontecer. */
+export type AgendaPublica = {
+  id: string;
+  nome: string;
+  quando: string;   // ISO
+  horaLocal: string;
+  meu: boolean;
+};
+
 export type Circulo = {
   codigo: string;
   nome: string | null;
@@ -112,6 +121,8 @@ export type Circulo = {
   mes: MesDoGrupo;
   /// últimas conduções encerradas: é o que diz se a reza junto pegou
   conducoes: ConducaoPublica[];
+  /// próximas conduções marcadas
+  agenda: AgendaPublica[];
 };
 
 /**
@@ -123,6 +134,7 @@ type RezaRow = { anon: string; dia: string };
 type MembroRow = { anon: string; nome: string; entrouEm: Date; endpoint: string | null };
 type PedidoRow = { id: string; anon: string; nome: string; texto: string; rezada: number };
 type PuxadaRow = { nome: string; inicioEm: Date; fimEm: Date | null; passos: number; seguidores: number };
+type AgendaRow = { id: string; anon: string; nome: string; quando: Date; horaLocal: string };
 
 /** Tudo o que a tela da sala privada precisa, numa leitura. */
 export async function circulo(codigo: string, anon: string): Promise<Circulo | null> {
@@ -133,6 +145,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       rezas: { orderBy: { dia: "desc" }, take: 400 },
       pedidos: { where: { ativa: true }, orderBy: { criadaEm: "desc" }, take: 20 },
       puxadas: { where: { fimEm: { not: null } }, orderBy: { inicioEm: "desc" }, take: 5 },
+      agendas: { where: { quando: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { quando: "asc" }, take: 5 },
     },
   });
   if (!sala) return null;
@@ -141,6 +154,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
   const membros: MembroRow[] = sala.membros;
   const pedidos: PedidoRow[] = sala.pedidos;
   const puxadas: PuxadaRow[] = sala.puxadas;
+  const agendas: AgendaRow[] = sala.agendas;
 
   const hoje = diaLocal(sala.tzOffset);
   const dias = new Set<string>(rezas.map((r) => r.dia));
@@ -187,6 +201,13 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       minutos: duracaoEmMinutos(x.inicioEm, x.fimEm),
       passos: x.passos,
       seguidores: x.seguidores,
+    })),
+    agenda: agendas.map((x) => ({
+      id: x.id,
+      nome: x.nome,
+      quando: x.quando.toISOString(),
+      horaLocal: x.horaLocal,
+      meu: x.anon === anon,
     })),
   };
 }
