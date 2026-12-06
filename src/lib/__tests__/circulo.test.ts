@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaLocal, mesDoGrupo, puxadorDoDia, sequencia } from "../circulo";
+import { diaLocal, duracaoEmMinutos, mesDoGrupo, puxadorDoDia, sequencia } from "../circulo";
 
 describe("diaLocal", () => {
   it("usa o fuso do grupo, não o UTC", () => {
@@ -101,5 +101,21 @@ describe("mesDoGrupo", () => {
     const m = mesDoGrupo([], membros, "2026-12");
     expect(m).toMatchObject({ rezas: 0, dias: 0 });
     expect(m.placar.every((p) => p.dias === 0)).toBe(true);
+  });
+});
+
+describe("duracaoEmMinutos", () => {
+  const inicio = new Date("2026-12-06T13:00:00Z");
+
+  it("arredonda para minutos", () => {
+    expect(duracaoEmMinutos(inicio, new Date("2026-12-06T13:18:40Z"))).toBe(19);
+  });
+
+  it("nunca dá zero numa condução que aconteceu", () => {
+    expect(duracaoEmMinutos(inicio, new Date("2026-12-06T13:00:20Z"))).toBe(1);
+  });
+
+  it("é zero quando a condução não fechou", () => {
+    expect(duracaoEmMinutos(inicio, null)).toBe(0);
   });
 });

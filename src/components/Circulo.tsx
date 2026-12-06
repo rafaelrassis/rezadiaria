@@ -295,6 +295,26 @@ export default function Circulo(
         <div className="seta">+</div>
       </button>
 
+      {!!c.conducoes.length && (
+        <>
+          <div className="sect">Rezas puxadas</div>
+          {c.conducoes.map((x) => (
+            <div className="row" key={x.quando}>
+              <span>
+                {x.nome}
+                <small>
+                  {new Date(x.quando).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
+                  {x.minutos ? ` · ${x.minutos} min` : ""}
+                </small>
+              </span>
+              <small>
+                {x.seguidores === 0 ? "rezou só" : x.seguidores === 1 ? "+1 seguiu" : `+${x.seguidores} seguiram`}
+              </small>
+            </div>
+          ))}
+        </>
+      )}
+
       <div className="sect">Mural do mês</div>
       <button className="card" onClick={mural}>
         <div><div className="t">Compartilhar o mural</div>

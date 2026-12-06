@@ -79,6 +79,21 @@ export function mesDoGrupo(
   };
 }
 
+/** Uma condução já encerrada, como a sala mostra. */
+export type ConducaoPublica = {
+  nome: string;
+  quando: string;      // ISO do começo
+  minutos: number;     // duração arredondada
+  passos: number;
+  seguidores: number;
+};
+
+/** Minutos entre começo e fim, no mínimo 1 — condução de segundos não existe. */
+export function duracaoEmMinutos(inicio: Date, fim: Date | null): number {
+  if (!fim) return 0;
+  return Math.max(1, Math.round((fim.getTime() - inicio.getTime()) / 60000));
+}
+
 export type Circulo = {
   codigo: string;
   nome: string | null;
@@ -95,6 +110,8 @@ export type Circulo = {
   sou: { membro: boolean; nome: string | null; aviso: boolean };
   pedidos: PedidoPublico[];
   mes: MesDoGrupo;
+  /// últimas conduções encerradas: é o que diz se a reza junto pegou
+  conducoes: ConducaoPublica[];
 };
 
 /**
@@ -105,6 +122,7 @@ export type Circulo = {
 type RezaRow = { anon: string; dia: string };
 type MembroRow = { anon: string; nome: string; entrouEm: Date; endpoint: string | null };
 type PedidoRow = { id: string; anon: string; nome: string; texto: string; rezada: number };
+type PuxadaRow = { nome: string; inicioEm: Date; fimEm: Date | null; passos: number; seguidores: number };
 
 /** Tudo o que a tela da sala privada precisa, numa leitura. */
 export async function circulo(codigo: string, anon: string): Promise<Circulo | null> {
@@ -114,6 +132,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       membros: { orderBy: { entrouEm: "asc" } },
       rezas: { orderBy: { dia: "desc" }, take: 400 },
       pedidos: { where: { ativa: true }, orderBy: { criadaEm: "desc" }, take: 20 },
+      puxadas: { where: { fimEm: { not: null } }, orderBy: { inicioEm: "desc" }, take: 5 },
     },
   });
   if (!sala) return null;
@@ -121,6 +140,7 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
   const rezas: RezaRow[] = sala.rezas;
   const membros: MembroRow[] = sala.membros;
   const pedidos: PedidoRow[] = sala.pedidos;
+  const puxadas: PuxadaRow[] = sala.puxadas;
 
   const hoje = diaLocal(sala.tzOffset);
   const dias = new Set<string>(rezas.map((r) => r.dia));
@@ -161,5 +181,12 @@ export async function circulo(codigo: string, anon: string): Promise<Circulo | n
       meu: p.anon === anon,
     })),
     mes,
+    conducoes: puxadas.map((x) => ({
+      nome: x.nome,
+      quando: x.inicioEm.toISOString(),
+      minutos: duracaoEmMinutos(x.inicioEm, x.fimEm),
+      passos: x.passos,
+      seguidores: x.seguidores,
+    })),
   };
 }

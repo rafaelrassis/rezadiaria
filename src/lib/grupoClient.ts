@@ -57,7 +57,7 @@ export type EstadoSala = {
   rezando: number; avemarias: number; progresso: number;
   privada: boolean; horario: string | null; dias: string;
   membros: number; rezaramHoje: number; pedidos: number;
-  puxada: { por: string; passo: number } | null;
+  puxada: { por: string; anon: string; passo: number; mudo: boolean } | null;
 };
 
 export async function lerSala(codigo: string): Promise<EstadoSala | null> {
@@ -248,6 +248,10 @@ export type MesDoGrupo = {
   placar: { nome: string; dias: number }[];
 };
 
+export type ConducaoPublica = {
+  nome: string; quando: string; minutos: number; passos: number; seguidores: number;
+};
+
 export type Circulo = {
   codigo: string; nome: string | null; privada: boolean;
   horario: string | null; dias: string; tzOffset: number;
@@ -256,6 +260,7 @@ export type Circulo = {
   sou: { membro: boolean; nome: string | null; aviso: boolean };
   pedidos: PedidoPublico[];
   mes: MesDoGrupo;
+  conducoes: ConducaoPublica[];
 };
 
 /** Liga o aviso do horário: inscreve o push e amarra o endpoint ao membro. */
@@ -418,13 +423,14 @@ export async function sortearPedidoDaSala(codigo: string): Promise<PedidoDaSala 
  * Manda o passo em que o puxador está. Serve de batimento: sem POST por uns
  * minutos, a condução expira e o grupo volta a rezar no próprio ritmo.
  */
-export async function mandarPasso(codigo: string, passo: number, avisar = false):
-  Promise<"ok" | "ocupada" | "nao_membro" | "erro"> {
+export async function mandarPasso(
+  codigo: string, passo: number, avisar = false, mudo?: boolean,
+): Promise<"ok" | "ocupada" | "nao_membro" | "erro"> {
   try {
     const r = await fetch(`/api/grupo/${encodeURIComponent(codigo)}/puxada`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ anon: anonId(), passo, avisar }),
+      body: JSON.stringify({ anon: anonId(), passo, avisar, ...(mudo === undefined ? {} : { mudo }) }),
     });
     if (r.ok) return "ok";
     if (r.status === 409) return "ocupada";
@@ -446,6 +452,9 @@ export async function encerrarPuxada(codigo: string): Promise<boolean> {
 }
 
 /** Ouve só o passo da condução — é o que a tela de reza precisa da sala. */
-export function ouvirPuxada(codigo: string, aoPasso: (p: { por: string; passo: number } | null) => void): () => void {
+export function ouvirPuxada(
+  codigo: string,
+  aoPasso: (p: { por: string; anon: string; passo: number; mudo: boolean } | null) => void,
+): () => void {
   return ouvirSala(codigo, (e) => aoPasso(e.puxada), () => aoPasso(null));
 }

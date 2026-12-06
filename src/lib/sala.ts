@@ -14,11 +14,13 @@ const VIDA_PUXADA = 180_000;
  * vale enquanto ele seguir mandando passo.
  */
 export function puxadaAtiva(
-  em: Date | null, por: string | null, passo: number | null, agora = Date.now(),
-): { por: string; passo: number } | null {
-  if (!em || por == null) return null;
+  em: Date | null,
+  quem: { anon: string | null; por: string | null; passo: number | null; mudo?: boolean },
+  agora = Date.now(),
+): { por: string; anon: string; passo: number; mudo: boolean } | null {
+  if (!em || !quem.anon) return null;
   if (agora - em.getTime() >= VIDA_PUXADA) return null;
-  return { por, passo: passo ?? 0 };
+  return { por: quem.por ?? "alguém", anon: quem.anon, passo: quem.passo ?? 0, mudo: quem.mudo === true };
 }
 
 const JANELA = 60_000;
@@ -40,7 +42,7 @@ export type EstadoSala = {
   rezaramHoje: number;
   pedidos: number;
   /// terço sendo puxado em voz agora, se houver
-  puxada: { por: string; passo: number } | null;
+  puxada: { por: string; anon: string; passo: number; mudo: boolean } | null;
 };
 
 /**
@@ -80,7 +82,9 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
     rezando: p.length,
     avemarias,
     progresso: Math.round(progresso * 100),
-    puxada: puxadaAtiva(sala.puxadaEm, sala.puxadaPor, sala.puxadaPasso),
+    puxada: puxadaAtiva(sala.puxadaEm, {
+      anon: sala.puxadaAnon, por: sala.puxadaPor, passo: sala.puxadaPasso, mudo: sala.puxadaMudo,
+    }),
     privada: sala.privada,
     horario: sala.horario,
     dias: sala.dias,
@@ -94,4 +98,4 @@ export async function estadoSala(codigo: string): Promise<EstadoSala | null> {
 export const assinatura = (e: EstadoSala) =>
   `${e.rezando}|${e.progresso}|${e.avemarias}|${e.intencao ?? ""}|${e.nome ?? ""}` +
   `|${e.horario ?? ""}|${e.dias}|${e.membros}|${e.rezaramHoje}|${e.pedidos}` +
-  `|${e.puxada ? `${e.puxada.por}:${e.puxada.passo}` : ""}`;
+  `|${e.puxada ? `${e.puxada.anon}:${e.puxada.passo}:${e.puxada.mudo ? 1 : 0}` : ""}`;

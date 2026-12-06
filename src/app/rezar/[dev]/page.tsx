@@ -72,6 +72,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   const buscouCorrente = useRef(false);
   const [puxador, setPuxador] = useState<string | null>(null);
   const [perdeuPuxada, setPerdeuPuxada] = useState(false);
+  /** o puxador pediu que só o aparelho dele fale (grupo na mesma sala) */
+  const [mudoPedido, setMudoPedido] = useState(false);
+  const [soEuFalo, setSoEuFalo] = useState(false);
+  const [falarMesmo, setFalarMesmo] = useState(false);
 
   useEffect(() => {
     const p = getPos();
@@ -129,10 +133,10 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     if (!puxando || !sala || !pronto) return;
     const avisar = primeiroPasso.current;
     primeiroPasso.current = false;
-    mandarPasso(sala, i, avisar).then((res) => {
+    mandarPasso(sala, i, avisar, soEuFalo).then((res) => {
       if (res === "ocupada") setPerdeuPuxada(true);
     });
-  }, [puxando, sala, pronto, i]);
+  }, [puxando, sala, pronto, i, soEuFalo]);
 
   // ao sair da tela, a condução termina em vez de esperar o relógio
   useEffect(() => {
@@ -147,6 +151,7 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
     if (!seguindo || !sala) return;
     return ouvirPuxada(sala, (p) => {
       setPuxador(p?.por ?? null);
+      setMudoPedido(p?.mudo === true);
       if (!p) return;
       setI(Math.min(p.passo, Math.max(0, passosRef.current.length - 1)));
     });
@@ -155,11 +160,13 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
   useWakeLock(pronto);
 
   // áudio: começa/para conforme o estado
+  const calado = seguindo && mudoPedido && !falarMesmo;
+
   useEffect(() => {
     if (!pronto) return;
-    if (cfg.audio && !pausado) tocar();
+    if (cfg.audio && !pausado && !calado) tocar();
     else cancelar();
-  }, [cfg.audio, pausado, pronto, tocar, cancelar]);
+  }, [cfg.audio, pausado, pronto, calado, tocar, cancelar]);
 
   useEffect(() => { if (cfg.audio && pronto) setPausado(false); }, [cfg.audio, pronto]);
   useEffect(() => () => { cancelar(); }, [cancelar]);
@@ -320,6 +327,15 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
             Alguém do grupo já estava puxando. Você está rezando no seu próprio passo.
           </div>
         )}
+        {calado && (
+          <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
+            {puxador ?? "O puxador"} está rezando em voz alta — este aparelho acompanha calado.{" "}
+            <button className="bt" style={{ flex: "none", marginTop: 8 }}
+              onClick={(e) => { e.stopPropagation(); destravarSom(); setFalarMesmo(true); }}>
+              Falar mesmo assim
+            </button>
+          </div>
+        )}
         {seguindo && !puxador && (
           <div className="intencao" style={{ borderStyle: "dashed", marginTop: 14 }}>
             Esperando o puxador começar. A tela anda junto com ele.
@@ -432,6 +448,12 @@ export default function Rezar({ params }: { params: Promise<{ dev: string }> }) 
           <div className="row">
             <div>Pedido de estranhos<small>no modo família fica escondido, a menos que você queira</small></div>
             <Switch on={cfg.correnteFamilia} onToggle={() => salvar({ correnteFamilia: !cfg.correnteFamilia })} />
+          </div>
+        )}
+        {puxando && (
+          <div className="row">
+            <div>Só este aparelho fala<small>para o grupo na mesma sala: os outros acompanham calados</small></div>
+            <Switch on={soEuFalo} onToggle={() => setSoEuFalo((v) => !v)} />
           </div>
         )}
         <div className="row">

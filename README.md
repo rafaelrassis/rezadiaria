@@ -56,7 +56,8 @@ meditações, áudio guiado em dueto, streak, intenções por dezena e terço em
 | **Sala do grupo** (família, círculo) — convite por link, membros com nome, horário combinado com aviso, sequência do grupo, pedidos internos e puxador da vez | sim |
 | **Mural do mês do grupo** — imagem com a sequência, o placar do mês e o código do convite, e push no dia 1º com ela pronta | sim |
 | **"Estou entrando"** — toca o celular do grupo para rezarem juntos agora | sim |
-| **Terço puxado em voz** — um conduz e a tela de todos anda no mesmo passo | sim |
+| **Terço puxado em voz** — um conduz e a tela de todos anda no mesmo passo, com silêncio opcional nos outros aparelhos | sim |
+| **Histórico de conduções** — quem puxou, por quantos minutos, quantos seguiram | sim |
 | **Prévia do convite** — o link da sala no WhatsApp mostra nome, sequência e código | sim |
 | **Pedido do grupo dentro da reza** — aparece na 2ª dezena, com o nome de quem pediu | sim |
 
@@ -184,7 +185,16 @@ e os outros **seguem** — a tela de todo mundo anda no mesmo passo.
   atraso) e tem o avanço automático desligado: o reprodutor lê o passo atual e espera.
   O toque na tela também não avança — avançaria à frente do grupo.
 - Dois puxadores ao mesmo tempo seriam um empurra-empurra de passo, então o segundo
-  recebe 409 e reza no próprio ritmo, com aviso na tela.
+  recebe 409 e reza no próprio ritmo, com aviso na tela. A condução é identificada pelo
+  `anon`, não pelo nome: dois membros do grupo podem se chamar igual, e pelo nome um
+  roubaria o controle do outro.
+- **"Só este aparelho fala"** — para o grupo reunido na mesma sala, onde vários celulares
+  lendo em voz viram eco. O puxador liga o pedido de silêncio, ele viaja no mesmo estado
+  da condução, e quem segue acompanha calado — com um botão para falar mesmo assim.
+- Cada condução fica registrada (`Puxada`): quem puxou, até que passo foi, quantos
+  minutos durou e o pico de gente rezando junto. Conduções que morreram sem encerrar
+  (o app fechou) são fechadas pela limpeza horária, no instante do último passo que
+  receberam — o estado da sala já expira em 3 min, isto é só o registro.
 - O primeiro passo dispara o push que chama o grupo, reaproveitando a trava de 10
   minutos do "estou entrando".
 

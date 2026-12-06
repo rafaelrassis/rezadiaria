@@ -52,10 +52,15 @@ model Sala {
   muralEm   DateTime?
   /// terço puxado em voz: quem está conduzindo, em que passo, desde quando.
   /// Expira pelo relógio — se o puxador fecha o app, a condução morre sozinha.
+  /// A chave é o `anon`, não o nome: dois membros podem se chamar igual.
+  puxadaAnon String?
   puxadaPor String?
   puxadaPasso Int?
   puxadaEm  DateTime?
+  /// o puxador pediu que só o aparelho dele fale (grupo na mesma sala)
+  puxadaMudo Boolean  @default(false)
   presencas Presenca[]
+  puxadas   Puxada[]
   membros   Membro[]
   rezas     RezaSala[]
   pedidos   PedidoSala[]
@@ -76,6 +81,28 @@ model Membro {
 
   @@unique([salaId, anon])
   @@index([salaId, entrouEm])
+}
+
+/// Uma condução de terço puxado em voz, do começo ao fim. É o registro que
+/// diz se a reza junto pegou: quem puxou, por quanto tempo, quantos seguiram.
+model Puxada {
+  id         String   @id @default(cuid())
+  salaId     String
+  sala       Sala     @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  anon       String
+  nome       String
+  inicioEm   DateTime @default(now())
+  /// último passo publicado pelo puxador; serve de relógio para fechar as
+  /// conduções que morreram sem ninguém encerrar
+  ultimoEm   DateTime @updatedAt
+  fimEm      DateTime?
+  /// passo mais adiantado que a condução alcançou
+  passos     Int      @default(0)
+  /// pico de gente rezando na sala durante a condução
+  seguidores Int      @default(0)
+
+  @@index([salaId, inicioEm])
+  @@index([fimEm])
 }
 
 /// Um dia em que um membro rezou pela sala. É o que permite a reza assíncrona:
