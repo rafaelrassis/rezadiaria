@@ -237,6 +237,14 @@ por semana, `muralEm` por mês, `avisadoEm` por marcação). A janela é larga d
 e tolerante do outro (20 min antes, 5 min depois) porque o GitHub Actions atrasa; o
 texto do aviso se ajusta (`textoDaAgenda`) em vez de prometer um futuro que já passou.
 
+> **O cron é um ponto único de falha, e já falhou em silêncio.** O workflow dependia
+> dos secrets `APP_URL` e `CRON_SECRET`; sem o primeiro, o `curl` recebia
+> `"/api/cron/notify"`, saía com código 3 e a run falhava sem dizer por quê — e o
+> GitHub foi rareando os disparos agendados de um workflow que só falhava. Resultado:
+> nenhum push saiu pelo cron. Hoje o job confere os secrets antes e diz o que falta.
+> Confira em **Actions → lembrete** se as runs estão verdes; uma fileira de vermelho ali
+> significa que **nenhuma** notificação do app está sendo entregue.
+
 **Catch-up oportunista.** O plano grátis da Vercel só tem cron 1x/dia, e o GitHub
 Actions atrasa quando quer — um aviso de "começa em 15 min" que sai 40 min depois não
 serve. Então **qualquer tela aberta empurra o relógio**: se as rotinas não rodam há

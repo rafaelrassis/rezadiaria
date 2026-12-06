@@ -17,6 +17,26 @@ jobs:
   notificar:
     runs-on: ubuntu-latest
     steps:
+      # Sem APP_URL o curl recebia "/api/cron/notify" e saía com código 3, uma
+      # falha muda que passou meses sem ninguém ver -- e o GitHub foi rareando
+      # os disparos porque o workflow só falhava. Agora o motivo aparece.
+      - name: Conferir os secrets
+        run: |
+          falta=""
+          [ -z "${{ secrets.APP_URL }}" ] && falta="APP_URL"
+          if [ -n "$falta" ]; then
+            echo "::error::Secret $falta não está configurado no repositório."
+            echo "Defina em Settings → Secrets and variables → Actions:"
+            echo "  APP_URL      = https://rezadiaria.vercel.app  (sem barra no fim)"
+            echo "  CRON_SECRET  = o mesmo valor da env CRON_SECRET na Vercel"
+            echo "                 (opcional: sem ela na Vercel, a rota não exige)"
+            exit 1
+          fi
+          echo "APP_URL configurado."
+          if [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "::warning::CRON_SECRET vazio. Só funciona se a Vercel também não tiver essa env."
+          fi
+
       - name: Chamar /api/cron/notify
         run: |
           code=$(curl -s -o /tmp/r.json -w '%{http_code}' \
@@ -24,4 +44,11 @@ jobs:
             "${{ secrets.APP_URL }}/api/cron/notify")
           echo "HTTP $code"
           cat /tmp/r.json
-          test "$code" = "200"
+          echo
+          case "$code" in
+            200) ;;
+            401) echo "::error::401 — CRON_SECRET do repositório não bate com a env da Vercel."; exit 1 ;;
+            503) echo "::error::503 — a rota respondeu sem banco ou sem chaves VAPID."; exit 1 ;;
+            000) echo "::error::Não chegou no servidor. Confira o valor de APP_URL."; exit 1 ;;
+            *)   echo "::error::HTTP $code inesperado."; exit 1 ;;
+          esac
