@@ -45,9 +45,9 @@ function montarContas(): Conta[] {
   cs.push({ i: 3, x: CX, y: PY + 48, grande: false });
   cs.push({ i: 4, x: CX, y: PY + 34, grande: false });
   cs.push({ i: 5, x: CX, y: PY + 18, grande: false });            // Glória
-  // coroa: 55 contas, Pai-Nosso a cada 11; começa embaixo, onde o pendente se une
+  // coroa: 55 contas, Pai-Nosso a cada 11; começa embaixo, onde o pendente se une, e sobe pela direita
   for (let k = 0; k < 55; k++) {
-    const a = (k / 55) * Math.PI * 2 + Math.PI / 2;
+    const a = Math.PI / 2 - (k / 55) * Math.PI * 2;
     cs.push({ i: 6 + k, x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), grande: k % 11 === 0 });
   }
   return cs;
