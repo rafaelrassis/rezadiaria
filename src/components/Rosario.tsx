@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Passo } from "@/lib/passos";
 
 /**
@@ -30,6 +30,8 @@ export function posicaoNoRosario(p: Passo | undefined): number {
 
 const R = 86, CX = 100, CY = 108;
 const PY = CY + R;
+const ALTURA = 310;
+const ALCANCE = 11; // contas à frente que o dedo alcança: a primeira e a última são vizinhas
 const RAIO_TOQUE = 19; // tolerância do dedo, em unidades do viewBox
 
 type Conta = { i: number; x: number; y: number; grande: boolean };
@@ -43,9 +45,9 @@ function montarContas(): Conta[] {
   cs.push({ i: 3, x: CX, y: PY + 48, grande: false });
   cs.push({ i: 4, x: CX, y: PY + 34, grande: false });
   cs.push({ i: 5, x: CX, y: PY + 18, grande: false });            // Glória
-  // coroa: 55 contas, Pai-Nosso a cada 11
+  // coroa: 55 contas, Pai-Nosso a cada 11; começa embaixo, onde o pendente se une
   for (let k = 0; k < 55; k++) {
-    const a = (k / 55) * Math.PI * 2 - Math.PI / 2;
+    const a = (k / 55) * Math.PI * 2 + Math.PI / 2;
     cs.push({ i: 6 + k, x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), grande: k % 11 === 0 });
   }
   return cs;
@@ -64,6 +66,9 @@ export default function Rosario({
   const svgRef = useRef<SVGSVGElement>(null);
   const ultima = useRef(-1);
   const arrastando = useRef(false);
+  // anúncio do mistério não tem conta (pos -1): vale a última conhecida
+  const ultimaPos = useRef(-1);
+  useEffect(() => { if (pos >= 0) ultimaPos.current = pos; }, [pos]);
 
   const contaSob = useCallback(
     (cx: number, cy: number): number => {
@@ -71,11 +76,13 @@ export default function Rosario({
       if (!el) return -1;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return -1;
-      // converte a tela para o viewBox (200 x 290)
+      // converte a tela para o viewBox (200 x ALTURA)
       const x = ((cx - r.left) / r.width) * 200;
-      const y = ((cy - r.top) / r.height) * 290;
+      const y = ((cy - r.top) / r.height) * ALTURA;
       let achada = -1, menor = RAIO_TOQUE;
+      const ref = ultimaPos.current;
       for (const c of contas) {
+        if (ref >= 0 && c.i > ref + ALCANCE) continue;
         const d = Math.hypot(c.x - x, c.y - y);
         if (d < menor) { menor = d; achada = c.i; }
       }
@@ -101,7 +108,7 @@ export default function Rosario({
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 200 290"
+      viewBox={`0 0 200 ${ALTURA}`}
       width={compacto ? 132 : 188}
       role="img"
       aria-label="Rosário. Arraste o dedo pelas contas para rezar."
