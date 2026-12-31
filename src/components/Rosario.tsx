@@ -62,6 +62,12 @@ export default function Rosario({
   onConta?: (n: number) => void;
 }) {
   const pos = posicaoNoRosario(passo);
+  // trecho em curso (a dezena, ou o pendente), para ver de relance quantas faltam;
+  // no anúncio do mistério não há conta, mas a dezena já é conhecida
+  const dezAtual = passo?.dez ?? 0;
+  const [ini, fim] = dezAtual ? [6 + (dezAtual - 1) * 11, 5 + dezAtual * 11] : pos >= 0 ? [1, 5] : [0, -1];
+  // sem conta própria (anúncio, canto), o que já foi rezado continua aceso
+  const rezadas = pos >= 0 ? pos : passo?.x === "canto" ? fim + 1 : dezAtual ? ini : -1;
   const contas = useMemo(montarContas, []);
   const svgRef = useRef<SVGSVGElement>(null);
   const ultima = useRef(-1);
@@ -130,13 +136,14 @@ export default function Rosario({
 
       {contas.filter((c) => c.i > 0).map((c) => {
         const atual = c.i === pos;
+        const naVez = c.i >= ini && c.i <= fim;
         return (
           <circle
             key={c.i}
             cx={c.x}
             cy={c.y}
-            r={c.grande ? 4.6 : 3.1}
-            fill={atual ? "#d9b26a" : c.i < pos ? "#7a6336" : "#2a3444"}
+            r={(c.grande ? 4.6 : 3.1) + (naVez ? 0.5 : 0)}
+            fill={atual ? "#d9b26a" : c.i < rezadas ? "#7a6336" : naVez ? "var(--conta-vez)" : "var(--conta)"}
             style={{ filter: atual ? "drop-shadow(0 0 5px #d9b26a)" : "none", transition: "fill .2s" }}
           />
         );
@@ -145,9 +152,9 @@ export default function Rosario({
       {/* cruz */}
       <g style={{ filter: pos === 0 ? "drop-shadow(0 0 5px #d9b26a)" : "none" }}>
         <rect x={CX - 1.8} y={PY + 90} width="3.6" height="22" rx="1.4"
-          fill={pos === 0 ? "#d9b26a" : pos > 0 ? "#7a6336" : "#2a3444"} />
+          fill={pos === 0 ? "#d9b26a" : rezadas > 0 ? "#7a6336" : "var(--conta)"} />
         <rect x={CX - 8} y={PY + 96} width="16" height="3.6" rx="1.4"
-          fill={pos === 0 ? "#d9b26a" : pos > 0 ? "#7a6336" : "#2a3444"} />
+          fill={pos === 0 ? "#d9b26a" : rezadas > 0 ? "#7a6336" : "var(--conta)"} />
       </g>
 
       {/* alvo maior do dedo, invisível, para o arraste pegar bem */}
